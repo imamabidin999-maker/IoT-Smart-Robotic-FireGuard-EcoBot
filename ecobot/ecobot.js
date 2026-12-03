@@ -1,6 +1,6 @@
 /*
   ecobot.js — logika dashboard khusus EcoBot (robot penyapu).
-  Kerangka umum (koneksi, joystick, log, kamera, pengaturan) ada di shared/js/dashboard.js.
+  Kerangka umum (koneksi, joystick, log, pengaturan) ada di shared/js/dashboard.js.
 
   Urutan 6 sensor ultrasonik di telemetri (array `d` dan `l`):
     0 Depan · 1 Kiri-depan · 2 Kanan-depan · 3 Kiri · 4 Kanan · 5 Wadah
@@ -387,7 +387,7 @@
     robot: 'ecobot',
     title: 'EcoBot',
     simFactory: K.sim.ecobotFactory,
-    defaults: { host: 'ecobot.local', camera: 'ecobot-cam.local' },
+    defaults: { host: 'ecobot.local' },
     onInfo,
     onTel,
     render,

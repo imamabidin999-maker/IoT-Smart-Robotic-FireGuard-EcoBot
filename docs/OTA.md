@@ -9,7 +9,6 @@ Yang bisa di-update lewat WiFi:
 | Perangkat | Push OTA (dari Arduino IDE) | Pull OTA (ESP ambil sendiri) | Masa percobaan & rollback |
 |---|---|---|---|
 | ESP32 bridge (`firmware/esp_bridge`) | ya | ya | ya |
-| ESP32-CAM (`firmware/esp32cam_stream`) | ya | tidak | tidak (firmware lama tetap utuh kalau upload putus) |
 | Arduino Uno | tidak, tetap lewat USB (lihat bagian akhir) | | |
 
 Semua logika robot ada di Uno, jadi yang paling sering diganti lewat WiFi adalah firmware ESP32 bridge.
@@ -49,10 +48,8 @@ robot punya roda dan pompa yang bisa bergerak sendiri kalau update dilakukan sem
    SHA-256. ESP yang di-upload dengan core 3.3.1 ke atas (termasuk 4.x) menolak Push OTA dari laptop yang
    core-nya 3.3.0 ke bawah (*Authentication Failed* walaupun password benar). Alat upload core 3.3.2 ke atas
    masih bisa login ke ESP lama, tapi paling aman semua laptop memakai versi core yang sama.
-2. **Partition Scheme** (menu Tools), penting untuk OTA:
-   - ESP32 DevKit (*ESP32 Dev Module*): **Default 4MB with spiffs**. Jangan *Huge APP (No OTA)*.
-   - ESP32-CAM (*AI Thinker ESP32-CAM*): **Minimal SPIFFS (1.9MB APP with OTA)**. Bawaan board ini adalah
-     *Huge APP (No OTA)* yang tidak punya slot kedua.
+2. **Partition Scheme** (menu Tools), penting untuk OTA: ESP32 DevKit (*ESP32 Dev Module*) pakai
+   **Default 4MB with spiffs**. Jangan *Huge APP (No OTA)*, karena skema itu tidak punya slot kedua.
 
    Skema partisi hanya berubah kalau di-upload lewat USB. Jadi upload lewat USB dulu sekali dengan skema
    yang benar, baru setelah itu OTA bisa dipakai.
@@ -67,8 +64,7 @@ robot punya roda dan pompa yang bisa bergerak sendiri kalau update dilakukan sem
    #define SERVER_BASE   "http://192.168.10.23:8000"   // IP laptop yang menjalankan server (Pertemuan 2)
    ```
 
-   `secrets.h` tidak ikut ter-upload ke GitHub (sudah ada di `.gitignore`). Lakukan hal yang sama untuk
-   ESP32-CAM di folder `firmware/esp32cam_stream`.
+   `secrets.h` tidak ikut ter-upload ke GitHub (sudah ada di `.gitignore`).
 4. **Firmware Uno minimal v1.4.0** (`firmware/fireguard_uno`), upload lewat USB seperti biasa. Versi ini
    menyala dalam mode Manual, menerima perintah `CFG`, dan melaporkan kabel sensor yang lepas (`fe`/`ge` di
    telemetri). Tanpa itu, health check C3.4 tidak bisa membedakan sensor yang dicabut.
@@ -178,7 +174,7 @@ Isi manifest yang dibuat (`../fireguard-ota/kel04/manifest-fireguard-bridge.json
 ```
 
 Nama manifest memakai nama produk (`fireguard-bridge`), bukan `esp32` seperti di modul, karena satu kelompok
-bisa punya beberapa ESP32 (bridge FireGuard, bridge EcoBot, kamera) dan masing-masing butuh manifest sendiri.
+bisa punya lebih dari satu ESP32 (bridge FireGuard dan bridge EcoBot) dan masing-masing butuh manifest sendiri.
 
 ### C2.2 ESP update sendiri 1.2.0 → 1.3.0
 
@@ -387,17 +383,6 @@ Firmware ESP bridge yang sama dipakai di EcoBot, jadi semua langkah di atas berl
   `CFG G`) tidak pernah dikirim. Contoh demo: naikkan versi, isi `PARAM_JARAK_DEPAN 30`, terbitkan, pasang.
   Setelah VALID, robot sudah menghindar dari jarak 30 cm, padahal Uno tidak di-upload ulang.
 - Kalau firmware ESP baru butuh Uno EcoBot terbaru, terbitkan dengan `--min-uno 2.2.0`.
-- Kamera EcoBot: `#define ROBOT_NAME "ecobot"` di `secrets.h` kamera, nama Push OTA-nya `ecobot-cam`.
-
----
-
-## ESP32-CAM
-
-Kamera hanya mendukung Push OTA: isi `OTA_PASSWORD` di `firmware/esp32cam_stream/secrets.h`, pilih Partition
-Scheme **Minimal SPIFFS (1.9MB APP with OTA)**, upload lewat USB sekali. Setelah itu kamera muncul sebagai
-port jaringan `fireguard-cam`, dan GPIO0 tidak perlu disentuh lagi. Saat upload dimulai, stream dihentikan dan
-lampu flash dimatikan. Kalau partisinya tanpa OTA, Serial Monitor kamera menulis
-`Push OTA tidak bisa dipakai: Partition Scheme tanpa slot OTA`.
 
 ---
 

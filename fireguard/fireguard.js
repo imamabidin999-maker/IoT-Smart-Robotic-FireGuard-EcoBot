@@ -1,6 +1,6 @@
 /*
   fireguard.js — logika dashboard khusus FireGuard.
-  Kerangka umum (koneksi, joystick, log, kamera, pengaturan) ada di shared/js/dashboard.js.
+  Kerangka umum (koneksi, joystick, log, pengaturan) ada di shared/js/dashboard.js.
 
   Jumlah sensor tidak ditulis mati di sini: robot melaporkan berapa sensor api dan
   gas yang terpasang lewat pesan `info` (dan lewat panjang array di telemetri),
@@ -422,7 +422,7 @@
     robot: 'fireguard',
     title: 'FireGuard',
     simFactory: K.sim.fireguardFactory,
-    defaults: { host: 'fireguard.local', camera: 'fireguard-cam.local' },
+    defaults: { host: 'fireguard.local' },
     onInfo,
     onTel,
     render,

@@ -358,7 +358,7 @@ static void otaAfterPush() {
     return;
   }
   if (strcmp(mk.product(), FW_PRODUCT) != 0) {
-    // salah pilih sketch (mis. firmware kamera atau robot lain): batalkan, tetap pakai yang lama
+    // salah pilih sketch (mis. firmware robot lain): batalkan, tetap pakai yang lama
     if (run) esp_ota_set_boot_partition(run);
     snprintf(msg, sizeof(msg), "upload '%s' v%s dibatalkan: robot ini butuh '%s'", mk.product(), mk.version(), FW_PRODUCT);
     otaRemember("error", mk.version(), msg);

@@ -60,17 +60,8 @@
       </div>
     </div>
 
-    <div class="field-group" id="grpCam" hidden>
-      <div class="field">
-        <label for="fCam">Alamat kamera ESP32-CAM</label>
-        <input type="text" id="fCam" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="errCam">
-        <div class="hint">Kosongkan kalau belum ada kamera. Stream diambil dari port 81 (<span class="mono">/stream</span>).</div>
-        <div class="err" id="errCam" role="alert"></div>
-      </div>
-    </div>
-
     <div class="field" id="mixedWarn" hidden>
-      <div class="hint" style="color: var(--warn)">Halaman ini dibuka lewat https. Browser akan memblokir koneksi ws:// dan kamera http:// ke robot. Buka dashboard lewat file:// atau http:// (mis. <span class="mono">python3 -m http.server</span>), atau pakai mode MQTT tanpa kamera.</div>
+      <div class="hint" style="color: var(--warn)">Halaman ini dibuka lewat https. Browser akan memblokir koneksi ws:// ke robot. Buka dashboard lewat file:// atau http:// (mis. <span class="mono">python3 -m http.server</span>), atau pakai mode MQTT.</div>
     </div>
 
     <div class="field">
@@ -117,17 +108,16 @@
       const $ = (id) => dlg.querySelector('#' + id);
       this.f = {
         form: $('settingsForm'), title: $('dlgTitle'), hint: $('modeHint'),
-        host: $('fHost'), cam: $('fCam'), url: $('fMqttUrl'), prefix: $('fMqttPrefix'),
+        host: $('fHost'), url: $('fMqttUrl'), prefix: $('fMqttPrefix'),
         user: $('fMqttUser'), pass: $('fMqttPass'), cells: $('fCells'),
         sound: $('fSound'), notify: $('fNotify'),
-        grpWs: $('grpWs'), grpMqtt: $('grpMqtt'), grpCam: $('grpCam'), mixed: $('mixedWarn'),
-        errHost: $('errHost'), errUrl: $('errMqttUrl'), errPrefix: $('errMqttPrefix'), errCam: $('errCam'), errNotify: $('errNotify'),
+        grpWs: $('grpWs'), grpMqtt: $('grpMqtt'), mixed: $('mixedWarn'),
+        errHost: $('errHost'), errUrl: $('errMqttUrl'), errPrefix: $('errMqttPrefix'), errNotify: $('errNotify'),
       };
       this.f.title.textContent = `Pengaturan — ${o.title}`;
       const sug = o.suggestions || {};
       this.suggestedHost = sug.host || '';
       this.f.host.placeholder = sug.host ? `${sug.host} atau 192.168.1.20` : '192.168.1.20';
-      this.f.cam.placeholder = sug.camera ? `${sug.camera} (kosongkan kalau belum ada kamera)` : 'kosongkan kalau belum ada kamera';
       this.f.url.placeholder = 'wss://broker.hivemq.com:8884/mqtt';
 
       dlg.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener('change', () => this._syncMode()));
@@ -135,7 +125,6 @@
       $('btnCancel').addEventListener('click', () => dlg.close());
       $('btnReset').addEventListener('click', () => { dlg.close(); o.onReset(); });
       this.f.form.addEventListener('submit', (e) => { e.preventDefault(); this._save(); });
-      this.f.cam.addEventListener('input', () => this._syncMode());
       this.f.notify.addEventListener('change', async () => {
         this.f.errNotify.textContent = '';
         if (!this.f.notify.checked) return;
@@ -157,7 +146,6 @@
       const f = this.f;
       this.dlg.querySelector(`input[name="mode"][value="${cfg.mode}"]`).checked = true;
       f.host.value = cfg.host || this.suggestedHost;     // saran awal: tinggal klik Simpan kalau cocok
-      f.cam.value = cfg.camera || '';
       f.url.value = cfg.mqttUrl || '';
       f.prefix.value = cfg.mqttPrefix || '';
       f.user.value = cfg.mqttUser || '';
@@ -180,16 +168,15 @@
       const f = this.f;
       f.grpWs.hidden = m !== 'ws';
       f.grpMqtt.hidden = m !== 'mqtt';
-      f.grpCam.hidden = m === 'demo';
       f.hint.textContent = MODE_HINTS[m];
       const https = global.location && global.location.protocol === 'https:';
-      f.mixed.hidden = !(https && (m === 'ws' || (m !== 'demo' && f.cam.value.trim())));
+      f.mixed.hidden = !(https && m === 'ws');
     }
 
     _clearErrors() {
       const f = this.f;
-      [f.errHost, f.errUrl, f.errPrefix, f.errCam, f.errNotify].forEach((e) => { e.textContent = ''; });
-      [f.host, f.url, f.prefix, f.cam].forEach((i) => i.removeAttribute('aria-invalid'));
+      [f.errHost, f.errUrl, f.errPrefix, f.errNotify].forEach((e) => { e.textContent = ''; });
+      [f.host, f.url, f.prefix].forEach((i) => i.removeAttribute('aria-invalid'));
     }
 
     _fail(input, errEl, msg) {
@@ -206,7 +193,6 @@
       const host = f.host.value.trim();
       const url = f.url.value.trim();
       const prefix = f.prefix.value.trim().replace(/^\/+|\/+$/g, '');
-      const cam = f.cam.value.trim();
 
       if (mode === 'ws' && !K.parseRobotAddress(host)) {
         this._fail(f.host, f.errHost, 'Alamat tidak valid. Contoh: fireguard.local atau 192.168.1.20 (boleh pakai :port).');
@@ -222,17 +208,12 @@
           bad = bad || f.prefix;
         }
       }
-      if (mode !== 'demo' && cam && !K.parseCameraAddress(cam)) {
-        this._fail(f.cam, f.errCam, 'Alamat kamera tidak valid. Contoh: fireguard-cam.local atau http://192.168.1.50');
-        bad = bad || f.cam;
-      }
       if (bad) { bad.focus(); return; }
 
       this.dlg.close();
       this.o.onSave({
         mode,
         host,
-        camera: cam,
         mqttUrl: url,
         mqttPrefix: prefix || 'kopak',
         mqttUser: f.user.value.trim(),

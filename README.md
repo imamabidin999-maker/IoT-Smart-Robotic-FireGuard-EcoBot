@@ -27,15 +27,14 @@ dengan data sungguhan.
    dengan baris berawalan `#` kalau perintah diabaikan atau salah ketik.
 3. **Upload `firmware/esp_bridge/` ke ESP** (ESP32 atau ESP8266). Pengaturan ada di `config.h`; nama/password WiFi
    ditulis di `secrets.h` (salin dari `secrets.example.h`, tidak ikut ke GitHub). Tanpa diisi, robot membuat WiFi sendiri.
+   Untuk EcoBot tulis `#define ROBOT_NAME "ecobot"` di `secrets.h` (bawaannya FireGuard).
    Library yang perlu dipasang lewat Library Manager: *WebSockets* (Markus Sattler), *ArduinoJson* (Benoit Blanchon, v7),
    dan *PubSubClient* kalau mau MQTT.
-4. **Upload `firmware/esp32cam_stream/` ke ESP32-CAM**: untuk EcoBot tulis `#define ROBOT_NAME "ecobot"` di `secrets.h`
-   (bawaannya FireGuard), dan WiFi di `secrets.h` kalau perlu.
-5. **Di dashboard**, klik ikon roda gigi → mode **Langsung** → isi alamat robot (mis. `fireguard.local` atau IP-nya) dan alamat kamera → Simpan.
+4. **Di dashboard**, klik ikon roda gigi → mode **Langsung** → isi alamat robot (mis. `fireguard.local` atau IP-nya) → Simpan.
    Pengaturan tersimpan di browser.
 
 Dashboard bisa dibuka lewat `file://` atau `http://`. Kalau dibuka lewat **https** (mis. GitHub Pages), browser memblokir koneksi
-`ws://` dan kamera `http://` ke robot. Untuk kasus itu pakai mode MQTT (tanpa kamera), atau jalankan dashboard dari laptop.
+`ws://` ke robot. Untuk kasus itu pakai mode MQTT, atau jalankan dashboard dari laptop.
 
 ### Update firmware lewat WiFi (OTA)
 
@@ -56,10 +55,10 @@ awalan yang unik. Detail topik ada di [docs/PROTOKOL.md](docs/PROTOKOL.md).
 
 ```bash
 cd tools/mock-robot && npm install
-node index.js fireguard --mqtt     # WebSocket :8081, kamera :8091, broker MQTT :9001
+node index.js fireguard --mqtt     # WebSocket :8081, broker MQTT :9001
 ```
 
-Lalu di dashboard: Langsung → alamat robot `127.0.0.1:8081`, alamat kamera `127.0.0.1:8091`.
+Lalu di dashboard: Langsung → alamat robot `127.0.0.1:8081`.
 
 ## Yang ada di dashboard
 
@@ -73,7 +72,6 @@ Yang saya tambah atau perbaiki:
 - **Tombol STOP** (juga tombol Spasi) selalu terlihat di header.
 - **Pengaman gerak**: robot berhenti sendiri kalau perintah dari dashboard berhenti datang (dead-man timer di Uno), joystick dilepas,
   tab disembunyikan, atau koneksi putus. Pompa manual juga begitu.
-- **Kamera**: stream ESP32-CAM, snapshot, lampu, pilihan resolusi, layar penuh. Stream macet atau putus terdeteksi dan dicoba lagi otomatis.
 - **Grafik riwayat sensor** (1 atau 5 menit) dengan tooltip, tabel, dan ekspor CSV.
 - **Log aktivitas nyata** (bukan contoh), tersimpan di browser, bisa diekspor CSV.
 - **Alarm**: banner, bunyi, dan notifikasi browser saat api atau gas berbahaya (bisa dimatikan di pengaturan).
@@ -85,7 +83,7 @@ Yang saya tambah atau perbaiki:
 - **EcoBot**: sapu nyala/mati (kecepatan bisa diatur kalau memakai transistor/MOSFET), sapu bisa diangkat/diturunkan, mode otomatis
   menyapu sambil menghindari rintangan, kapasitas wadah dari sensor, lama menyapu, pengaman tabrakan di mode manual.
 - **FireGuard**: arah nozzle bisa diatur manual, jumlah sensor api/gas mengikuti firmware, pemanasan MQ-2 ditampilkan, pompa dibatasi lama nyalanya.
-- Tampilan **3 kolom / 2 kolom / 1 kolom** (desktop, tablet, HP).
+- Tampilan **3 kolom / 2 kolom / 1 kolom** (desktop, tablet, HP). Di desktop, kolom tengah berisi grafik dan log aktivitas.
 
 ## Asumsi yang saya pakai
 
@@ -96,7 +94,8 @@ Beberapa hal di daftar komponen tidak sepenuhnya jelas bagi saya. Ini yang saya 
 | Jumlah sensor api | **2** (Kiri A0, Kanan A1), sesuai robot tim | `FLAME_COUNT 3` di sketch kalau memasang tiga (Kiri A0, Depan A1, Kanan A2); dashboard ikut sendiri |
 | Sensor ultrasonik FireGuard | **tidak ada**; FireGuard berhenti mendekat berdasarkan kekuatan api (`FLAME_DANGER`) | 6 HC-SR04 hanya untuk EcoBot |
 | Jumlah MQ-2 | **2** (A3, A4) | `GAS_COUNT 1` kalau hanya satu |
-| "ESP extension" | modul **ESP32** (atau ESP8266) sebagai jembatan WiFi ke Uno; ESP32-CAM khusus kamera | sketch bridge jalan di ESP32 dan ESP8266 |
+| "ESP extension" | modul **ESP32** (atau ESP8266) sebagai jembatan WiFi ke Uno | sketch bridge jalan di ESP32 dan ESP8266 |
+| Kamera | **tidak dipakai**. Robot dipantau lewat data sensor saja | kode ESP32-CAM yang lama masih tersimpan di riwayat git kalau suatu saat dibutuhkan lagi |
 | Driver motor roda | 1 modul L298N per robot: channel A roda kiri, channel B roda kanan | pin di `docs/WIRING.md` bagian 2 |
 | Motor sapu EcoBot | **modul relay aktif-LOW** di D3, COM dari buck 5 V (robot tim) | `BRUSH_ACTIVE_HIGH 1` untuk relay aktif-HIGH. TIP120/MOSFET: `BRUSH_USE_PWM 1`, kecepatan sapu bisa diatur |
 | Servo EcoBot | 1 mini servo untuk mengangkat / menurunkan sapu | `LIFT_DOWN_ANGLE`, `LIFT_UP_ANGLE` |
@@ -104,7 +103,7 @@ Beberapa hal di daftar komponen tidak sepenuhnya jelas bagi saya. Ini yang saya 
 | Pompa FireGuard | pompa celup mini 3–6 V lewat modul relay di D4 | `PIN_PUMP`, `PUMP_ACTIVE_HIGH` (bawaan `0` untuk relay aktif-LOW; `1` untuk MOSFET/relay aktif-HIGH) |
 | Baterai | kedua robot: 4 sel 18650 seri (14,8 V), semua modul 5 V lewat buck, `BAT_CELLS 4` | `BAT_CELLS 2` di sketch robot dan `tes_motor` kalau memakai 2 sel seri; satu sel tidak cukup untuk L298N dan Uno |
 | Mode saat menyala | **Manual** di kedua robot (tidak langsung jalan sendiri). Otomatis dinyalakan dari dashboard | FireGuard: `BOOT_MODE_AUTO 1`. EcoBot: `setup()` di sketch |
-| ESP32 & ESP32-CAM EcoBot | sketch yang sama dengan FireGuard | `#define ROBOT_NAME "ecobot"` di `secrets.h` masing-masing |
+| ESP32 EcoBot | sketch bridge yang sama dengan FireGuard | `#define ROBOT_NAME "ecobot"` di `secrets.h` |
 
 ## Pengujian
 
@@ -125,11 +124,11 @@ Yang sudah dijalankan otomatis:
   jarak menghindar). Tanda tangan buatan `tools/ota` diperiksa dengan mbedTLS (library yang sama dengan ESP32)
   dan OpenSSL.
 - **Alat OTA** (`tools/ota/test_ota_tools.py`): penerbitan manifest, penolakan file yang salah, tanda tangan.
-- **Dashboard** diuji di Chromium sungguhan (`tests/e2e`, 66 skenario): mode Demo, WebSocket, MQTT, dan kamera terhadap robot palsu
-  (`tools/mock-robot`), termasuk server mati lalu hidup lagi, stream kamera macet, lima ukuran layar, kartu Update Firmware ESP,
+- **Dashboard** diuji di Chromium sungguhan (`tests/e2e`, 64 skenario): mode Demo, WebSocket, dan MQTT terhadap robot palsu
+  (`tools/mock-robot`), termasuk server mati lalu hidup lagi, lima ukuran layar, kartu Update Firmware ESP,
   dan tampilan kabel sensor lepas di kedua robot. Setiap tes memastikan **tidak ada satu pun error/peringatan konsol, error halaman, atau request gagal**.
 - **GitHub Actions** (`.github/workflows/ci.yml`) menjalankan semua tes di atas dan mengompilasi setiap sketch dengan core asli
-  (Uno, ESP32 core 3.0.7 dan core terbaru, saat ini 4.0.0, ESP32-CAM, ESP8266, bridge dan kamera versi EcoBot), lalu memeriksa file `.bin` ESP
+  (Uno, ESP32 core 3.0.7 dan core terbaru, saat ini 4.0.0, ESP8266, dan bridge versi EcoBot), lalu memeriksa file `.bin` ESP
   dengan `publish_fw.py`.
 
 ```bash
@@ -143,8 +142,8 @@ python3 -m unittest discover -s tools/ota -p "test_*.py"
 
 **Yang belum bisa saya uji, dan perlu Anda lihat sendiri:**
 
-- Sketch ESP (`esp_bridge`, `esp32cam_stream`) hanya dikompilasi (GitHub Actions) dan dijalankan di atas tiruan, belum di papan asli.
-  Terutama yang bergantung pada perangkat keras: rollback lewat bootloader, HTTPS ke GitHub Pages, dan OTA ESP32-CAM.
+- Sketch ESP (`esp_bridge`) hanya dikompilasi (GitHub Actions) dan dijalankan di atas tiruan, belum di papan asli.
+  Terutama yang bergantung pada perangkat keras: rollback lewat bootloader dan HTTPS ke GitHub Pages.
 - Deteksi kabel sensor lepas di Uno sudah diuji dengan pin tiruan; di papan asli, coba cabut kabel AO satu sensor dan pastikan
   kartunya menulis *Kabel lepas* dalam beberapa detik.
 - Wiring dan perilaku di perangkat keras asli (arus motor, servo, sensor sebenarnya). Ambang sensor api/gas dan jarak EcoBot
@@ -154,10 +153,11 @@ python3 -m unittest discover -s tools/ota -p "test_*.py"
 ## Keterbatasan yang perlu diketahui
 
 - EcoBot tidak punya encoder roda, jadi tidak tahu posisinya. Mode otomatis menyapu dengan pola "memantul" (maju, menghindar, belok acak),
-  bukan baris demi baris, sehingga ada bagian lantai yang bisa terlewat. Untuk area tertentu, mode manual dengan kamera lebih teliti.
+  bukan baris demi baris, sehingga ada bagian lantai yang bisa terlewat. Untuk area tertentu, mode manual (sambil melihat robotnya langsung) lebih teliti.
 - EcoBot tidak punya sensor belakang. Saat menghindar, robot hanya mundur sebentar, dan gerak mundur di mode manual tidak dijaga sensor.
 - Tidak ada login. Siapa pun di WiFi yang sama bisa mengendalikan robot. Pakai jaringan yang Anda percaya, dan awalan MQTT yang unik.
-- ESP32-CAM hanya melayani satu penonton stream dalam satu waktu. Tab kedua akan menampilkan pesan bahwa kamera tidak mengirim gambar.
+- Tidak ada kamera. Dari jauh (mis. lewat MQTT) yang bisa dipantau hanya data sensor, jadi jangan mengemudikan robot di mode
+  manual tanpa melihat robotnya.
 
 ## Kalau ada masalah
 
@@ -165,7 +165,7 @@ python3 -m unittest discover -s tools/ota -p "test_*.py"
 |---|---|
 | "Robot belum merespons" | kabel TX/RX Uno ↔ ESP tertukar atau longgar, baud tidak sama (57600), atau kabel masih terpasang saat upload |
 | Uno restart sendiri saat servo bergerak | servo/ESP masih memakai daya dari pin 5 V Uno. Pindahkan ke buck converter |
-| ESP32-CAM "Brownout detector" atau video putus-putus | daya kurang. Tambah kapasitor dan pakai 5 V ≥ 1 A |
+| ESP32 restart sendiri, Serial Monitor menulis "Brownout detector" | daya 5 V ke ESP32 kurang: kabel V/GND longgar atau terlalu tipis, atau ESP32 masih mengambil daya dari pin 5 V Uno. Ambil langsung dari buck 5,0 V |
 | Dashboard terus "Menyambung..." dengan `fireguard.local` | alamat `.local` sering tidak jalan di Android, sebagian laptop Windows, dan WiFi kampus. Pakai alamat IP dari Serial Monitor |
 | Dashboard https tidak bisa tersambung | browser memblokir `ws://` dari halaman https. Buka lewat `file://` atau `http://` |
 | Roda tidak bergerak sama sekali | upload `firmware/tes_motor/` lalu cocokkan hasilnya dengan tabel di panduan rakit (langkah 3). Yang paling sering: GND Uno belum disatukan dengan GND L298N, jumper ENA/ENB dicabut tapi pin ENA/ENB belum disambung, atau baterai cuma satu sel |
@@ -185,10 +185,10 @@ python3 -m unittest discover -s tools/ota -p "test_*.py"
 ```
 index.html                  pilih robot
 fireguard/  ecobot/         satu dashboard per robot (index.html, logika robot, simulator)
-shared/                     dipakai keduanya: css, font, library MQTT, js (koneksi, joystick, kamera, grafik, log, alarm, pengaturan)
-firmware/                   sketch Arduino Uno (2), ESP bridge, ESP32-CAM, tes_motor (uji roda tanpa perintah)
+shared/                     dipakai keduanya: css, font, library MQTT, js (koneksi, joystick, grafik, log, alarm, pengaturan, update firmware)
+firmware/                   sketch Arduino Uno (2), ESP bridge, tes_motor (uji roda tanpa perintah)
 docs/                       PROTOKOL.md, WIRING.md, RAKIT-FIREGUARD.md, RAKIT-ECOBOT.md
-tools/mock-robot/           robot palsu (WebSocket, MQTT, kamera) untuk uji dan coba-coba
+tools/mock-robot/           robot palsu (WebSocket, MQTT) untuk uji dan coba-coba
 tests/                      uji dashboard (Playwright) dan uji logika firmware (di PC)
 ```
 

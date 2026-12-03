@@ -1,7 +1,7 @@
 // Uji end-to-end dashboard FireGuard & EcoBot di Chromium sungguhan.
 //
 // Yang diuji: mode Demo, koneksi WebSocket dan MQTT ke robot palsu (tools/mock-robot),
-// kamera (stream, macet, putus), sambung ulang otomatis, tampilan di beberapa ukuran layar,
+// sambung ulang otomatis, tampilan di beberapa ukuran layar,
 // dan yang terpenting: TIDAK ADA error/warning konsol, error halaman, atau request gagal.
 //
 // Jalankan:  cd tests && npm install && npm run test:e2e
@@ -30,7 +30,7 @@ after(async () => { await browser.close(); });
 // acak per proses supaya dua kali jalan tidak bentrok, dan tetap di bawah 32768 (awal rentang port
 // sementara Linux) supaya tidak bertabrakan dengan port koneksi keluar milik browser
 let portSeed = 20000 + (process.pid % 1000) * 8;
-const ports = () => { const p = { ws: portSeed, cam: portSeed + 1, mqttWs: portSeed + 2 }; portSeed += 4; return p; };
+const ports = () => { const p = { ws: portSeed, mqttWs: portSeed + 1 }; portSeed += 2; return p; };
 
 /** buka dashboard, jalankan fn, pastikan tidak ada error, tutup */
 async function run(robot, o, fn) {
@@ -72,24 +72,27 @@ for (const robot of ROBOTS) {
   test(`${robot}: susunan kartu sesuai ukuran layar (3 kolom / 2 kolom / 1 kolom)`, async () => {
     const tops = async (page) => page.evaluate(() => {
       const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { x: b.left, y: b.top + scrollY, w: b.width, h: b.height }; };
-      return { feed: r('cardFeed'), move: r('cardMovement'), sens: r('cardSensors'), act: r('cardActuator'), chart: r('cardChart'), log: r('cardLog'), sys: r('cardSystem') };
+      return { move: r('cardMovement'), sens: r('cardSensors'), act: r('cardActuator'), chart: r('cardChart'), log: r('cardLog'), sys: r('cardSystem') };
     });
     await run(robot, { viewport: { width: 1440, height: 900 }, label: 'desktop' }, async ({ page }) => {
       const t = await tops(page);
-      assert.ok(t.move.x < t.feed.x && t.feed.x < t.sens.x, 'desktop: kiri=kontrol, tengah=kamera, kanan=sensor');
-      assert.ok(Math.abs(t.move.y - t.feed.y) < 2 && Math.abs(t.feed.y - t.sens.y) < 2, 'desktop: ketiga kolom mulai sejajar di atas');
+      assert.ok(t.move.x < t.chart.x && t.chart.x < t.sens.x, 'desktop: kiri=kontrol, tengah=grafik, kanan=sensor');
+      assert.ok(Math.abs(t.move.y - t.chart.y) < 2 && Math.abs(t.chart.y - t.sens.y) < 2, 'desktop: ketiga kolom mulai sejajar di atas');
       assert.ok(t.act.y > t.move.y + t.move.h - 1, 'desktop: kartu aktuator di bawah kontrol');
+      assert.ok(Math.abs(t.log.x - t.chart.x) < 2 && t.log.y > t.chart.y + t.chart.h - 1, 'desktop: log aktivitas di bawah grafik (kolom tengah)');
+      assert.ok(t.sys.y > t.sens.y + t.sens.h - 1 && Math.abs(t.sys.x - t.sens.x) < 2, 'desktop: status sistem di bawah sensor');
     });
     await run(robot, { viewport: { width: 820, height: 1180 }, label: 'tablet' }, async ({ page }) => {
       const t = await tops(page);
-      assert.ok(t.feed.w > t.move.w * 1.6, 'tablet: kamera selebar dua kolom');
-      assert.ok(Math.abs(t.move.y - t.sens.y) < 2 && t.move.x < t.sens.x, 'tablet: kontrol dan sensor berdampingan');
+      assert.ok(Math.abs(t.move.y - t.sens.y) < 2 && t.move.x < t.sens.x, 'tablet: kontrol dan sensor berdampingan di baris pertama');
+      assert.ok(Math.abs(t.move.w - t.sens.w) < 2, 'tablet: dua kolom sama lebar');
+      assert.ok(Math.min(t.act.y, t.chart.y, t.log.y, t.sys.y) > t.move.y, 'tablet: kontrol & sensor paling atas');
     });
     await run(robot, { viewport: { width: 390, height: 844 }, label: 'hp' }, async ({ page }) => {
       const t = await tops(page);
-      const order = ['feed', 'move', 'sens', 'act', 'chart', 'log', 'sys'].map((k) => t[k].y);
-      assert.deepEqual([...order].sort((a, b) => a - b), order, 'HP: urutan kamera, kontrol, sensor, aktuator, grafik, log, status');
-      assert.ok(t.feed.w <= 390 && t.move.w <= 390, 'HP: kartu tidak melebihi lebar layar');
+      const order = ['move', 'sens', 'act', 'chart', 'log', 'sys'].map((k) => t[k].y);
+      assert.deepEqual([...order].sort((a, b) => a - b), order, 'HP: urutan kontrol, sensor, aktuator, grafik, log, status');
+      assert.ok(t.move.w <= 390 && t.chart.w <= 390, 'HP: kartu tidak melebihi lebar layar');
     });
   });
 
@@ -115,14 +118,14 @@ for (const robot of ROBOTS) {
 //  Mode Demo (umum)
 // =====================================================================
 for (const robot of ROBOTS) {
-  test(`${robot} demo: status koneksi, chip demo, kamera simulasi`, async () => {
+  test(`${robot} demo: status koneksi, chip demo, tanpa kamera`, async () => {
     await run(robot, {}, async ({ page }) => {
       await waitText(page, '#connText', /^Demo$/);
       assert.equal(await attr(page, '#connDot', 'data-state'), 'demo');
       assert.equal(await page.locator('#demoChip').isVisible(), true);
-      await waitAttr(page, '#camViewport', 'data-state', 'live');
-      assert.match(await text(page, '[data-cam="res"]'), /640×360 · \d+ FPS/);
-      assert.equal(await page.locator('#camViewport canvas').isVisible(), true);
+      // robot tidak memakai ESP32-CAM: tidak ada kartu, isian, atau teks kamera di mana pun
+      assert.equal(await page.locator('#cardFeed, #camViewport, [data-cam]').count(), 0);
+      assert.doesNotMatch(await page.evaluate(() => document.body.textContent), /kamera|ESP32-CAM/i);
       assert.match(await text(page, '#sysConn'), /Demo \(simulasi\) · aktif/);
       assert.equal(await text(page, '#sysFw'), robot === 'ecobot' ? 'v2.0.0-sim' : 'v1.0.0-sim');   // EcoBot versi sapu = 2.x
       assert.match(await text(page, '#batText'), /^\d+%$/, 'baterai simulasi tampil sebagai persen');
@@ -312,10 +315,6 @@ for (const robot of ROBOTS) {
       await page.click('button[type="submit"]');
       assert.match(await text(page, '#errMqttUrl'), /ws:\/\/ atau wss:\/\//);
       assert.match(await text(page, '#errMqttPrefix'), /Hanya huruf/);
-      // kamera salah
-      await page.fill('#fCam', 'ftp://x');
-      await page.click('button[type="submit"]');
-      assert.match(await text(page, '#errCam'), /tidak valid/);
       // batal: tidak ada yang berubah
       await page.click('#btnCancel');
       assert.equal(await page.locator('dialog.settings').evaluate((d) => d.open), false);
@@ -397,18 +396,6 @@ for (const robot of ROBOTS) {
       assert.ok(csv.length >= 4);
       await page.click('#win300');
       assert.equal(await attr(page, '#win300', 'aria-pressed'), 'true');
-    });
-  });
-
-  test(`${robot} demo: kamera simulasi (snapshot, lampu)`, async () => {
-    await run(robot, {}, async ({ page }) => {
-      await waitAttr(page, '#camViewport', 'data-state', 'live');
-      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-cam="snap"]')]);
-      assert.match(dl.suggestedFilename(), /^snapshot-\d{8}-\d{6}\.png$/);
-      assert.ok(fs.statSync(await dl.path()).size > 1000, 'file snapshot harus berisi gambar');
-      await page.click('[data-cam="lamp"]');
-      assert.equal(await attr(page, '[data-cam="lamp"]', 'aria-pressed'), 'true');
-      await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /Lampu kamera menyala/.test(t.textContent)));
     });
   });
 }
@@ -636,7 +623,20 @@ for (const robot of ROBOTS) {
     await run(robot, { cfg: { mode: 'ws', host: '' }, label: 'belum dikonfigurasi' }, async ({ page }) => {
       await waitText(page, '#connText', /Belum dikonfigurasi/);
       await sleep(1500);
-      assert.equal(await attr(page, '#camViewport', 'data-state'), 'none');
+    });
+  });
+
+  test(`${robot}: alamat kamera lama yang masih tersimpan di browser diabaikan, lalu dibuang saat pengaturan disimpan`, async () => {
+    // sebelum ESP32-CAM dihapus dari konsep, pengaturan menyimpan "camera"; browser lama masih membawanya
+    await run(robot, { cfg: { mode: 'demo', camera: '127.0.0.1:1' }, label: 'sisa kamera' }, async ({ page }) => {
+      await waitText(page, '#connText', /^Demo$/);
+      await sleep(1200);                                   // tidak ada permintaan ke alamat kamera (dicek run())
+      await page.click('#btnSettings');
+      await page.click('button[type="submit"]');
+      await waitLog(page, /Pengaturan disimpan — mode Demo/);
+      const saved = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `kopak.${robot}.cfg.v1`);
+      assert.equal(saved.mode, 'demo');
+      assert.equal('camera' in saved, false, 'alamat kamera lama sudah dibuang');
     });
   });
 
@@ -752,7 +752,7 @@ test('alarm: api dilaporkan sebelum ada interaksi -> banner muncul, AudioContext
   // Chrome biasa mencatat peringatan kalau AudioContext dibuat sebelum ada klik/tombol. Chromium headless tidak
   // menerapkan kebijakan itu, jadi yang diperiksa di sini adalah perilakunya: konteks tidak boleh dibuat dulu.
   const p = ports();
-  const srv = mock.start({ robot: 'fireguard', ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
+  const srv = mock.start({ robot: 'fireguard', ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
   srv.sim.force('flame', 0, 2);
   try {
     await run('fireguard', { cfg: mkCfg('fireguard', p), allow: NET_NOISE, label: 'alarm tanpa gestur' }, async ({ page }) => {
@@ -771,13 +771,13 @@ test('alarm: api dilaporkan sebelum ada interaksi -> banner muncul, AudioContext
 //  Koneksi WebSocket ke robot palsu
 // =====================================================================
 function mkCfg(robot, p, extra) {
-  return Object.assign({ mode: 'ws', host: `127.0.0.1:${p.ws}`, camera: '', mqttUrl: '', mqttPrefix: 'kopak' }, extra || {});
+  return Object.assign({ mode: 'ws', host: `127.0.0.1:${p.ws}`, mqttUrl: '', mqttPrefix: 'kopak' }, extra || {});
 }
 
 for (const robot of ROBOTS) {
   test(`${robot} WebSocket: tersambung, data nyata tampil, perintah sampai, sambung ulang otomatis, status "belum merespons"`, async () => {
     const p = ports();
-    let srv = mock.start({ robot, ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
+    let srv = mock.start({ robot, ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
     try {
       await run(robot, { cfg: mkCfg(robot, p), allow: NET_NOISE, label: 'ws' }, async ({ page }) => {
         await waitText(page, '#connText', /^Terhubung$/, 6000);
@@ -788,7 +788,6 @@ for (const robot of ROBOTS) {
         assert.equal(await text(page, '#sysIp'), '127.0.0.1');
         await page.waitForFunction(() => /^\d+ ms$/.test(document.getElementById('sysRtt').textContent), null, { timeout: 4000 });
         assert.equal(await text(page, '#sysRssi'), '-48 dBm');
-        assert.equal(await attr(page, '#camViewport', 'data-state'), 'none', 'kamera belum diatur');
         assert.ok(srv.received.some((r) => r.line === 'SPD 160'), 'dashboard menyelaraskan batas kecepatan');
         assert.ok(srv.received.some((r) => r.line === 'INFO') && srv.received.some((r) => r.line === 'GET'));
 
@@ -846,7 +845,7 @@ for (const robot of ROBOTS) {
         await waitText(page, '#connText', /Menyambung/, 5000);
         await waitText(page, '#dirLabel', /Tidak terhubung/);
         await waitLog(page, /Koneksi terputus, mencoba menyambung ulang/);
-        srv = mock.start({ robot, ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
+        srv = mock.start({ robot, ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
         await waitText(page, '#connText', /^Terhubung$/, 16000);
         await waitLog(page, /Tersambung ke robot/);
         assert.ok(srv.received.some((r) => r.line === 'SPD 160'), 'setelah tersambung ulang, batas kecepatan diselaraskan lagi');
@@ -856,7 +855,7 @@ for (const robot of ROBOTS) {
 
   test(`${robot} WebSocket: dialog pengaturan menyimpan alamat, bertahan setelah reload, dan bisa kembali ke Demo`, async () => {
     const p = ports();
-    const srv = mock.start({ robot, ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
+    const srv = mock.start({ robot, ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
     try {
       await run(robot, { allow: NET_NOISE, label: 'pengaturan' }, async ({ page }) => {
         await waitText(page, '#connText', /^Demo$/);
@@ -868,7 +867,6 @@ for (const robot of ROBOTS) {
         await waitText(page, '#connText', /^Terhubung$/, 6000);
         assert.equal(await page.locator('#demoChip').isVisible(), false);
         await waitLog(page, /Pengaturan disimpan — mode Langsung/);
-        assert.equal(await attr(page, '#camViewport', 'data-state'), 'none');
 
         await page.reload();
         await waitText(page, '#connText', /^Terhubung$/, 6000);
@@ -891,7 +889,7 @@ for (const robot of ROBOTS) {
 for (const robot of ROBOTS) {
   test(`${robot} MQTT: tersambung lewat broker, perintah & telemetri mengalir, status offline robot (LWT), sambung ulang`, async () => {
     const p = ports();
-    let srv = mock.start({ robot, ws: p.ws, cam: p.cam, mqttWs: p.mqttWs, prefix: 'kelompok7', quiet: true });
+    let srv = mock.start({ robot, ws: p.ws, mqttWs: p.mqttWs, prefix: 'kelompok7', quiet: true });
     const cfg = mkCfg(robot, p, { mode: 'mqtt', mqttUrl: `ws://127.0.0.1:${p.mqttWs}`, mqttPrefix: 'kelompok7', host: '' });
     try {
       await run(robot, { cfg, allow: NET_NOISE, label: 'mqtt' }, async ({ page }) => {
@@ -922,7 +920,7 @@ for (const robot of ROBOTS) {
         // broker mati lalu hidup lagi
         await srv.close();
         await waitText(page, '#connText', /Menyambung/, 8000);
-        srv = mock.start({ robot, ws: p.ws, cam: p.cam, mqttWs: p.mqttWs, prefix: 'kelompok7', quiet: true });
+        srv = mock.start({ robot, ws: p.ws, mqttWs: p.mqttWs, prefix: 'kelompok7', quiet: true });
         await waitText(page, '#connText', /^Terhubung$/, 20000);
       });
     } finally { await srv.close(); }
@@ -930,7 +928,7 @@ for (const robot of ROBOTS) {
 
   test(`${robot} MQTT: awalan topik salah -> tidak ada data, dashboard jujur "Robot belum merespons"`, async () => {
     const p = ports();
-    const srv = mock.start({ robot, ws: p.ws, cam: p.cam, mqttWs: p.mqttWs, prefix: 'kelompok7', quiet: true });
+    const srv = mock.start({ robot, ws: p.ws, mqttWs: p.mqttWs, prefix: 'kelompok7', quiet: true });
     const cfg = mkCfg(robot, p, { mode: 'mqtt', mqttUrl: `ws://127.0.0.1:${p.mqttWs}`, mqttPrefix: 'awalan-lain', host: '' });
     try {
       await run(robot, { cfg, allow: NET_NOISE, label: 'mqtt prefix salah' }, async ({ page }) => {
@@ -938,60 +936,6 @@ for (const robot of ROBOTS) {
         await waitLog(page, /ESP tersambung, tetapi Arduino belum mengirim data/);
         const statuses = await page.$$eval('.sensor-card', (els) => els.map((e) => e.dataset.status));
         assert.ok(statuses.every((s) => s === 'off'));
-      });
-    } finally { await srv.close(); }
-  });
-}
-
-// =====================================================================
-//  Kamera (stream MJPEG dari server palsu)
-// =====================================================================
-for (const robot of ROBOTS) {
-  test(`${robot} kamera: stream live, status/FPS, lampu, resolusi, snapshot; macet & putus terdeteksi lalu pulih sendiri`, async () => {
-    const p = ports();
-    const srv = mock.start({ robot, ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
-    const cfg = mkCfg(robot, p, { camera: `127.0.0.1:${p.cam}` });
-    try {
-      await run(robot, { cfg, allow: NET_NOISE, label: 'kamera' }, async ({ page }) => {
-        await waitAttr(page, '#camViewport', 'data-state', 'live', 8000);
-        assert.equal(await text(page, '[data-cam="live-text"]'), 'LIVE');
-        await waitText(page, '[data-cam="res"]', /320×240 · \d+ FPS/, 7000);
-        assert.equal(await page.locator('[data-cam="quality"]').isVisible(), true);
-        assert.ok(srv.cam.statusHits >= 1, 'dashboard memantau /status kamera');
-
-        await page.click('[data-cam="lamp"]');
-        await page.waitForFunction(() => true);
-        await sleep(300);
-        assert.equal(srv.cam.led, 1);
-        await page.click('[data-cam="lamp"]');
-        await sleep(300);
-        assert.equal(srv.cam.led, 0);
-
-        await page.selectOption('[data-cam="quality"]', 'svga');
-        await sleep(400);
-        assert.equal(srv.cam.size, 'svga');
-        await sleep(1800);                                        // stream dimulai ulang setelah ganti resolusi
-        await waitAttr(page, '#camViewport', 'data-state', 'live', 6000);
-
-        const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-cam="snap"]')]);
-        assert.match(dl.suggestedFilename(), /^snapshot-.*\.png$/);
-        assert.ok(fs.statSync(await dl.path()).size > 500);
-
-        // stream macet (server hidup tapi frame berhenti)
-        srv.cam.stall = true;
-        await waitAttr(page, '#camViewport', 'data-state', 'error', 14000);
-        assert.match(await text(page, '[data-cam="ph-sub"]'), /Video macet/);
-        // coba lagi, tapi kamera masih membisu: jangan menggantung di "Menyambung", harus menyerah dan menjelaskan
-        await waitText(page, '[data-cam="ph-sub"]', /tidak mengirim gambar.*penonton lain/, 20000);
-        srv.cam.stall = false;
-        await waitAttr(page, '#camViewport', 'data-state', 'live', 15000);
-
-        // kamera mati total
-        srv.cam.down = true;
-        await waitAttr(page, '#camViewport', 'data-state', 'error', 12000);
-        assert.equal(await text(page, '[data-cam="live-text"]'), 'TERPUTUS');
-        srv.cam.down = false;
-        await waitAttr(page, '#camViewport', 'data-state', 'live', 25000);
       });
     } finally { await srv.close(); }
   });
@@ -1070,7 +1014,7 @@ test('fireguard demo: firmware baru gagal health check -> dikembalikan ke versi 
 
 test('fireguard WebSocket: status OTA dari ESP tampil, update dipasang lewat robot palsu', async () => {
   const p = ports();
-  const srv = mock.start({ robot: 'fireguard', ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
+  const srv = mock.start({ robot: 'fireguard', ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
   srv.sim.ota.speed = 4;
   try {
     await run('fireguard', { cfg: mkCfg('fireguard', p), allow: NET_NOISE, label: 'ota ws' }, async ({ page }) => {
@@ -1093,7 +1037,7 @@ test('fireguard WebSocket: status OTA dari ESP tampil, update dipasang lewat rob
 
 test('fireguard MQTT: bisa mengecek update, tapi tombol Pasang mati (harus koneksi langsung)', async () => {
   const p = ports();
-  const srv = mock.start({ robot: 'fireguard', ws: p.ws, cam: p.cam, mqttWs: p.mqttWs, prefix: 'kopak', quiet: true });
+  const srv = mock.start({ robot: 'fireguard', ws: p.ws, mqttWs: p.mqttWs, prefix: 'kopak', quiet: true });
   try {
     const cfg = mkCfg('fireguard', p, { mode: 'mqtt', mqttUrl: `ws://127.0.0.1:${p.mqttWs}`, mqttPrefix: 'kopak', host: '' });
     await run('fireguard', { cfg, allow: NET_NOISE, label: 'ota mqtt' }, async ({ page }) => {
@@ -1111,7 +1055,7 @@ test('fireguard MQTT: bisa mengecek update, tapi tombol Pasang mati (harus konek
 
 test('fireguard WebSocket: kabel sensor lepas ditandai "Kabel lepas", ada banner & log, hilang setelah dipasang lagi', async () => {
   const p = ports();
-  const srv = mock.start({ robot: 'fireguard', ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
+  const srv = mock.start({ robot: 'fireguard', ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
   try {
     await run('fireguard', { cfg: mkCfg('fireguard', p), allow: NET_NOISE, label: 'kabel lepas' }, async ({ page }) => {
       await waitText(page, '#connText', /^Terhubung$/, 6000);
@@ -1133,7 +1077,7 @@ test('fireguard WebSocket: kabel sensor lepas ditandai "Kabel lepas", ada banner
 
 test('ecobot WebSocket: sensor ultrasonik lepas ditandai, ada banner & log, mode otomatis berhenti lalu lanjut setelah dipasang lagi', async () => {
   const p = ports();
-  const srv = mock.start({ robot: 'ecobot', ws: p.ws, cam: p.cam, mqttWs: 0, prefix: 'kopak', quiet: true });
+  const srv = mock.start({ robot: 'ecobot', ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
   try {
     await run('ecobot', { cfg: mkCfg('ecobot', p), allow: NET_NOISE, label: 'ultrasonik lepas' }, async ({ page }) => {
       await waitText(page, '#connText', /^Terhubung$/, 6000);

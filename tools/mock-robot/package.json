@@ -2,7 +2,7 @@
   "name": "kopak-mock-robot",
   "version": "1.0.0",
   "private": true,
-  "description": "Robot palsu (WebSocket + MQTT + kamera MJPEG) untuk mencoba dan menguji dashboard tanpa hardware",
+  "description": "Robot palsu (WebSocket + MQTT) untuk mencoba dan menguji dashboard tanpa hardware",
   "main": "index.js",
   "scripts": {
     "fireguard": "node index.js fireguard",

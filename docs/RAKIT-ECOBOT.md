@@ -25,14 +25,12 @@ tinggal di-upload.
 | Buck LM2596 dengan layar angka | diatur **5,0 V** untuk semua modul 5 V |
 | Arduino Uno | membaca sensor, menggerakkan roda, sapu, dan servo |
 | ESP32 DevKit + papan ekstensinya | jembatan WiFi ke dashboard |
-| ESP32-CAM (+ ESP32-CAM-MB, USB-TTL, atau Uno untuk upload) | kamera |
 | 6 sensor ultrasonik HC-SR04 | Depan, Kiri-depan, Kanan-depan, Kiri, Kanan, Wadah |
 | 1 mini servo SG90 / MG90S | mengangkat dan menurunkan sapu |
 | Modul relay 1 kanal 5 V (SONGLE SRD-05VDC-SL-C) | saklar motor sapu |
 | Motor DC kecil (TT kuning atau tipe 130) + sikat roller | sapu |
 | 3 resistor yang gelang warnanya sama (mis. 1 kΩ) | menurunkan sinyal Uno 5 V → ESP32 3,3 V |
 | Dioda 1N4007 (disarankan, murah) | pelindung relay dan Uno dari lonjakan tegangan motor sapu. Belum punya? Lihat langkah 4 |
-| Kapasitor 470 µF 16 V (opsional) | penstabil daya ESP32-CAM |
 | Wadah sampah (kotak plastik kecil) + lembaran plastik/akrilik untuk bidang miring | tempat sampah masuk |
 | Kabel jumper female–female dan female–male | pin sensor dan pin papan ekstensi sama-sama jantan |
 | Baut-spacer, lem tembak, isolasi/selotip, cable tie | perakitan |
@@ -90,7 +88,7 @@ Lihat robot dari atas:
 
 ```
 4 × 18650 SERI (14,8 V) ──┬── L298N +12V            (motor roda)
-                          └── buck IN+ ──► OUT 5,0 V ──┬── pin V papan ekstensi ──► Uno 5V, sensor, servo, relay VCC, ESP32-CAM
+                          └── buck IN+ ──► OUT 5,0 V ──┬── pin V papan ekstensi ──► Uno 5V, sensor, servo, relay VCC
                                                        └── COM relay (daya motor sapu)
 GND baterai ─── L298N GND ─── buck IN− ;  buck OUT− ─── pin G papan ekstensi ─── GND Uno, GND semua modul
 ```
@@ -240,7 +238,7 @@ Dioda 1N4007 melintang di dua kabel motor: sisi bergaris (katoda) ke (+), sisi l
    pilin dua kabel motor sapu berdua, jauhkan dari kabel sensor dan D0/D1, dan jangan letakkan relay menempel
    ke Uno. Kalau Uno atau ESP32 restart setiap sapu dinyalakan atau dimatikan, itu tanda dioda memang
    dibutuhkan.
-6. Kalau ESP32 atau kamera ikut restart setiap sapu mulai berputar, buck kewalahan: pastikan dioda terpasang,
+6. Kalau ESP32 ikut restart setiap sapu mulai berputar, buck kewalahan: pastikan dioda terpasang,
    kabel GND motor cukup besar, dan OUT buck tetap 5,0 saat sapu menyala.
 
 **Hati-hati saat upload Uno:** relay aktif-LOW ikut menyala kalau Uno mati sementara relay masih dapat VCC.
@@ -354,38 +352,22 @@ Uno D0 (RX) ◄──────────── pin S 17 papan ekstensi (GPI
 
 ---
 
-## 8. ESP32-CAM
-
-1. Buka `firmware/esp32cam_stream/esp32cam_stream.ino` dan buat tab `secrets.h` yang isinya sama seperti
-   ESP32: `#pragma once` dan `#define ROBOT_NAME "ecobot"`. Satu baris itu sudah mengganti nama kamera jadi
-   `ecobot-cam` dan membuat kamera ikut WiFi `ecobot-robot` dengan password `kopak1234`. Kalau nanti password
-   WiFi robot diganti (`AP_PASS` di ESP32), tambahkan `AP_PASS` yang sama di `secrets.h` kamera.
-2. Board **AI Thinker ESP32-CAM**, Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA)** kalau kamera mau
-   di-update lewat WiFi nanti. Untuk upload: sambungkan **GPIO0 ke GND**, tekan reset, upload, lalu lepas GPIO0
-   dan tekan reset lagi. Tidak punya ESP32-CAM-MB atau USB-TTL? Pakai Uno seperti di
-   [RAKIT-FIREGUARD.md](RAKIT-FIREGUARD.md) langkah 9.
-3. Pasang di depan robot menghadap ke depan. Daya: **pin V dan G papan ekstensi** (atau langsung OUT buck), dengan
-   **kapasitor 470 µF** di pin 5V–GND-nya kalau ada (kaki minus ke GND). Tidak ada kabel ke Uno.
-
----
-
-## 9. Sambungkan ke dashboard
+## 8. Sambungkan ke dashboard
 
 1. Sambungkan laptop/HP ke WiFi **`ecobot-robot`** (password `kopak1234`). Buka `ecobot/index.html` dari folder
-   di laptop, klik ikon roda gigi → mode **Langsung** → alamat robot **`192.168.4.1`** → alamat kamera
-   **`192.168.4.2`** (kalau kosong, coba `192.168.4.3`) → **Simpan & Sambungkan**. Selama tersambung ke WiFi
-   robot, laptop tidak bisa internet.
-2. Status di pojok kanan atas harus **Terhubung**, lima kartu sensor menampilkan jarak, dan kamera tampil.
+   di laptop, klik ikon roda gigi → mode **Langsung** → alamat robot **`192.168.4.1`** → **Simpan & Sambungkan**.
+   Selama tersambung ke WiFi robot, laptop tidak bisa internet.
+2. Status di pojok kanan atas harus **Terhubung**, dan lima kartu sensor menampilkan jarak.
    - "Robot belum merespons": ESP32 tersambung tapi Uno diam. Cek kabel D0/D1, resistor, dan pin S16/S17.
 3. **Dua robot sekaligus:** FireGuard dan EcoBot masing-masing membuat WiFi sendiri dengan alamat yang sama
    (`192.168.4.1`), jadi satu laptop hanya bisa ke salah satunya dalam satu waktu. Mau memantau keduanya
    bersamaan? Pakai satu hotspot HP untuk semua: isi `WIFI_SSID` dan `WIFI_PASS` hotspot itu di `secrets.h`
-   kedua ESP32 dan kedua ESP32-CAM, lalu lihat IP tiap robot di daftar perangkat hotspot (namanya `fireguard`,
-   `ecobot`, `fireguard-cam`, `ecobot-cam`). Buka dua tab dashboard, masing-masing dengan IP robotnya.
+   kedua ESP32, lalu lihat IP tiap robot di daftar perangkat hotspot (namanya `fireguard` dan `ecobot`). Buka dua
+   tab dashboard, masing-masing dengan IP robotnya.
 
 ---
 
-## 10. Uji bertahap sebelum dilepas di lantai
+## 9. Uji bertahap sebelum dilepas di lantai
 
 Dengan roda **masih diangkat**:
 
@@ -406,7 +388,7 @@ Lalu di lantai:
 
 ---
 
-## 11. Update lewat WiFi (OTA)
+## 10. Update lewat WiFi (OTA)
 
 EcoBot memakai firmware ESP bridge yang sama dengan FireGuard, jadi semua langkah di [OTA.md](OTA.md) berlaku.
 Bedanya hanya:
@@ -443,12 +425,11 @@ Bedanya hanya:
 | Relay diam dan LED-nya mati saat `BRUSH 50` | VCC relay belum dapat 5 V, GND relay belum ke G, kabel IN tidak di D3, atau robot masih mode Otomatis (`BRUSH` diabaikan) |
 | Relay berbunyi klik tapi sapu diam | motor tersambung ke NC, bukan NO; COM belum diberi 5 V dari OUT+ buck; atau GND motor lepas |
 | Sapu berputar sendiri saat Uno sedang di-upload | relay aktif-LOW menyala karena Uno mati. Cabut baterai ke-4 selama upload |
-| Uno, ESP32, atau kamera restart saat sapu/servo mulai bergerak | dioda motor sapu belum terpasang, OUT buck turun di bawah 5 V, atau baterai lemah |
+| Uno atau ESP32 restart saat sapu/servo mulai bergerak | dioda motor sapu belum terpasang, OUT buck turun di bawah 5 V, atau baterai lemah |
 | Sampah terdorong keluar, bukan masuk | arah putar sikat terbalik: tukar kabel motor sapu |
 | Robot menghindari sampah kecil | sensor Depan terlalu rendah, naikkan posisinya |
 | Kapasitas wadah tidak masuk akal | ukur ulang `BIN_EMPTY_CM` saat wadah kosong |
 | Serial Monitor ESP32 menulis `fireguard-robot`, bukan `ecobot-robot` | `#define ROBOT_NAME "ecobot"` belum ada di `secrets.h`, atau tab `secrets.h` tidak di folder `esp_bridge` |
-| Kamera sering putus / "Brownout" | daya ESP32-CAM kurang: kapasitor, kabel lebih pendek, OUT buck 5,0 |
 | Masalah upload ESP32 (port tidak muncul, `Connecting....`, ratusan `undefined reference`) | lihat tabel *Kalau ada masalah* di [RAKIT-FIREGUARD.md](RAKIT-FIREGUARD.md), penyebab dan caranya sama |
 | Update firmware ESP lewat WiFi gagal, ditahan, atau dibatalkan | lihat tabel *Kalau macet* di [OTA.md](OTA.md) |
 | Dashboard terus "Menyambung..." dengan alamat `ecobot.local`, padahal dengan IP bisa | laptop/HP atau jaringannya tidak mendukung alamat `.local`. Pakai IP |

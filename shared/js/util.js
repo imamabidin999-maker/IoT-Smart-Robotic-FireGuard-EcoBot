@@ -43,7 +43,7 @@
     },
   };
 
-  // ---------- Alamat robot & kamera ----------
+  // ---------- Alamat robot ----------
 
   const HOST_RE = /^(?:[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?)*$/i;
 
@@ -77,36 +77,6 @@
     const hp = splitHostPort(text.replace(/\/+$/, ''));
     if (!hp) return null;
     return `ws://${hp.host}:${hp.port || 81}`;
-  };
-
-  /**
-   * Ubah isian "Alamat kamera" jadi kumpulan URL ESP32-CAM.
-   * Firmware kita (dan contoh CameraWebServer bawaan Espressif) memakai dua port:
-   * kontrol di port 80 (/status, /capture, ...) dan stream di port 81 (/stream).
-   *   "fireguard-cam.local"            -> stream http://fireguard-cam.local:81/stream,  base http://fireguard-cam.local
-   *   "http://192.168.1.50:81/stream"  -> stream sesuai isian,                         base http://192.168.1.50
-   * Kalau port selain 81 diberikan, dianggap server tunggal (semua di satu port),
-   * mis. server tiruan untuk pengujian:
-   *   "127.0.0.1:8090"                 -> stream http://127.0.0.1:8090/stream,          base http://127.0.0.1:8090
-   * Hasil null kalau formatnya salah / kosong.
-   */
-  K.parseCameraAddress = (input) => {
-    let text = String(input || '').trim();
-    if (!text) return null;
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = 'http://' + text;
-    let u;
-    try { u = new URL(text); } catch (e) { return null; }
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    if (!u.hostname || !HOST_RE.test(u.hostname)) return null;
-
-    const port = u.port ? parseInt(u.port, 10) : null;
-    const singleServer = port !== null && port !== 81;
-    const base = `${u.protocol}//${u.hostname}${singleServer ? ':' + port : ''}`;
-    const isStreamPath = /\/stream\/?$/.test(u.pathname);
-    let stream;
-    if (isStreamPath) stream = `${u.protocol}//${u.host}${u.pathname.replace(/\/$/, '')}${u.search}`;
-    else stream = singleServer ? `${base}/stream` : `${u.protocol}//${u.hostname}:81/stream`;
-    return { base, stream };
   };
 
   // ---------- Baterai Li-ion ----------
@@ -180,7 +150,6 @@
     flame: (s) => svg('<path d="M12 2c1.4 3.6-2.2 5-2.2 8.4a4.2 4.2 0 1 0 8.4 0c0-1.3-.6-2.5-1.3-3.3.5 2-.6 3.3-2 3.3-1.8 0-2.1-2-1.1-3.8C14.9 5.1 13 2 12 2Z"/><path d="M8.8 17.3a3.2 3.2 0 0 0 6.4 0c0-1.5-1-2.2-1.6-3.1-.2 1-1 1.3-1.6.5"/>', s),
     gas: (s) => svg('<path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/>', s),
     radar: (s) => svg('<circle cx="12" cy="17" r="1.3" fill="currentColor" stroke="none"/><path d="M8.5 14.5a5 5 0 0 1 7 0"/><path d="M6 11.5a9 9 0 0 1 12 0"/>', s),
-    camera: (s) => svg('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>', s),
     warn: (s) => svg('<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>', s),
     gear: (s) => svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>', s),
     home: (s) => svg('<path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/>', s),

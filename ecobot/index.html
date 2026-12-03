@@ -138,37 +138,6 @@
       <!-- Kolom tengah -->
       <div class="col">
 
-        <!-- B: Live feed -->
-        <section class="card card-pad-sm" id="cardFeed" aria-label="Kamera robot">
-          <div class="viewport" id="camViewport" data-state="none">
-            <img data-cam="img" alt="Tampilan langsung kamera EcoBot" hidden>
-            <canvas data-cam="sim" aria-label="Tampilan kamera simulasi" hidden></canvas>
-            <div class="viewport-placeholder" data-cam="placeholder">
-              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#838C96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              <span data-cam="ph-title">Kamera belum diatur</span>
-              <span class="ph-sub" data-cam="ph-sub"></span>
-            </div>
-            <div class="viewport-live"><span class="rec-dot"></span><span data-cam="live-text">OFFLINE</span></div>
-            <div class="viewport-tools">
-              <button type="button" class="icon-btn" data-cam="lamp" aria-pressed="false" title="Lampu kamera" aria-label="Lampu kamera">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3Z"/></svg>
-              </button>
-              <button type="button" class="icon-btn" data-cam="snap" title="Simpan snapshot" aria-label="Simpan snapshot">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              </button>
-              <button type="button" class="icon-btn" data-cam="full" title="Layar penuh" aria-label="Layar penuh">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
-              </button>
-            </div>
-            <select class="viewport-quality" data-cam="quality" aria-label="Resolusi kamera" hidden>
-              <option value="qvga">QVGA 320×240</option>
-              <option value="vga" selected>VGA 640×480</option>
-              <option value="svga">SVGA 800×600</option>
-            </select>
-            <div class="viewport-res" data-cam="res">—</div>
-          </div>
-        </section>
-
         <!-- H: Grafik -->
         <section class="card" id="cardChart" aria-labelledby="ttlChart">
           <div class="card-title-row">
@@ -188,6 +157,18 @@
           <div class="sensor-note" id="chartNote">Jarak dalam cm ke rintangan di depan robot. Garis putus-putus menandai batas "terdeteksi" dan "dekat". Celah pada garis = sensor tidak menerima pantulan (tidak ada benda dalam jangkauan).</div>
         </section>
 
+        <!-- C: Log -->
+        <section class="card" id="cardLog" aria-labelledby="ttlLog">
+          <div class="card-title-row">
+            <h2 class="card-title" id="ttlLog">Aktivitas Terbaru</h2>
+            <div class="card-tools">
+              <button type="button" class="text-btn" id="btnLogExport">CSV</button>
+              <button type="button" class="text-btn" id="btnLogClear">Bersihkan</button>
+            </div>
+          </div>
+          <div class="log-list" id="logList" tabindex="0" role="log" aria-label="Riwayat aktivitas"></div>
+        </section>
+
       </div>
 
       <!-- Kolom kanan -->
@@ -199,18 +180,6 @@
           <div class="sensor-list tiles" id="sensorList"></div>
           <div class="sensor-note">Sensor keenam (Wadah) menghadap ke dalam wadah sampah. Hasilnya tampil sebagai Kapasitas Wadah di kartu Sapu &amp; Wadah.</div>
           <div class="sensor-note" id="sensorWarn" hidden></div>
-        </section>
-
-        <!-- C: Log -->
-        <section class="card" id="cardLog" aria-labelledby="ttlLog">
-          <div class="card-title-row">
-            <h2 class="card-title" id="ttlLog">Aktivitas Terbaru</h2>
-            <div class="card-tools">
-              <button type="button" class="text-btn" id="btnLogExport">CSV</button>
-              <button type="button" class="text-btn" id="btnLogClear">Bersihkan</button>
-            </div>
-          </div>
-          <div class="log-list" id="logList" tabindex="0" role="log" aria-label="Riwayat aktivitas"></div>
         </section>
 
         <!-- S: Status sistem -->
@@ -237,7 +206,7 @@
   <footer class="footer">
     <div class="footer-inner">
       <span>EcoBot · Praktikum IoT — Topik Smart Robot</span>
-      <span class="mono">Arduino Uno · ESP32 · ESP32-CAM · L298N</span>
+      <span class="mono">Arduino Uno · ESP32 · L298N</span>
     </div>
   </footer>
 
@@ -245,7 +214,6 @@
 <script src="../shared/js/util.js"></script>
 <script src="../shared/js/link.js"></script>
 <script src="../shared/js/controls.js"></script>
-<script src="../shared/js/camera.js"></script>
 <script src="../shared/js/chart.js"></script>
 <script src="../shared/js/activity-log.js"></script>
 <script src="../shared/js/alarm.js"></script>

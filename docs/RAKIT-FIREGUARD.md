@@ -19,7 +19,6 @@ dengan api sungguhan, jadi tiap bagian harus sudah pasti jalan sebelum digabung.
 - 1 sensor gas MQ-2 (boleh 2)
 - Arduino Uno
 - ESP32 DevKit yang ditancapkan ke papan ekstensinya (ESP extension)
-- ESP32-CAM
 - 1 mini servo (SG90 / MG90S), untuk mengarahkan nozzle
 
 **Yang perlu ditambah**
@@ -28,19 +27,17 @@ dengan api sungguhan, jadi tiap bagian harus sudah pasti jalan sebelum digabung.
 |---|---|
 | Holder baterai 2S (2 sel seri) + BMS 2S | baterai jadi 7,4 V, dan aman dari kelebihan/kekurangan isi |
 | Saklar on/off | memutus baterai (sering sudah ikut di kit chassis) |
-| Buck converter 5 V, minimal 3 A (LM2596, XL4015 yang lebih kuat, atau buck mini MP1584 kalau tempatnya sempit) | daya 5 V untuk ESP32, ESP32-CAM, servo, MQ-2, relay, dan pompa. Tidak harus di atas dek: boleh ditempel double tape di bawah dek atas atau di sisi holder baterai |
+| Buck converter 5 V, minimal 3 A (LM2596, XL4015 yang lebih kuat, atau buck mini MP1584 kalau tempatnya sempit) | daya 5 V untuk ESP32, servo, MQ-2, relay, dan pompa. Tidak harus di atas dek: boleh ditempel double tape di bawah dek atas atau di sisi holder baterai |
 | Pompa air celup mini DC 3–6 V | penyemprot air |
 | Selang silikon ±50 cm (diameter mengikuti pipa pompa, biasanya 5–8 mm) | dari pompa ke nozzle |
 | Botol plastik 300–600 ml | tangki air |
 | Modul relay 1 kanal 5 V | saklar pompa |
 | Dioda 1N4007 (3 buah) | 1 untuk pelindung kontak relay dari lonjakan tegangan pompa, 2 untuk menurunkan tegangan pompa kalau tanpa buck |
 | Resistor 1 kΩ dan 2 kΩ | menurunkan tegangan sinyal Uno → ESP32 |
-| Kapasitor elektrolit 470 µF 16 V | penstabil daya ESP32-CAM |
 | Kabel jumper female–female dan female–male | pin sensor dan pin papan ekstensi sama-sama jantan, jadi butuh ujung female |
 | Colokan DC jantan 5,5 mm dengan terminal sekrup | memberi daya papan ekstensi ESP32 dari baterai lewat jack DC-nya |
 | (opsional) Breadboard kecil | tempat membagi 5V/GND dan memasang resistor. Tanpa breadboard, pakai pin V/G papan ekstensi ESP32 (langkah 2) |
 | Kabel jumper, terminal, baut-spacer, lem tembak, isolasi, cable tie | perakitan |
-| Adaptor USB-TTL atau papan ESP32-CAM-MB | upload ke ESP32-CAM |
 | (opsional) 2 resistor 10 kΩ | mengukur baterai |
 | Untuk uji: lilin kecil, piring/nampan logam, korek, ember kecil | kalibrasi dan uji semprot |
 
@@ -59,7 +56,7 @@ Lihat robot dari atas:
                           DEPAN
      [Api Kiri]        [Api Depan]        [Api Kanan]
           \          nozzle + servo         /
-           \           ESP32-CAM           /
+           \                             /
       ┌───────────────────────────────────────┐
       │(roda)                           (roda)│
       │      Uno · L298N · ESP32 · buck ·     │  ← dek atas
@@ -89,9 +86,7 @@ Lihat robot dari atas:
    api di samping terbaca sensor Kiri atau Kanan sehingga robot berbelok ke arahnya. Pastikan ketiganya tidak
    tertutup selang atau nozzle.
 5. **MQ-2** di bagian paling atas (asap naik ke atas), jauh dari arah semprotan air.
-6. **ESP32-CAM** di depan, sedikit lebih tinggi dari nozzle, menghadap ke depan. Beri pelindung kecil supaya
-   tidak terkena cipratan.
-7. Uno, L298N, ESP32, buck, dan relay ditaruh di dek atas, tidak tepat di bawah sambungan selang.
+6. Uno, L298N, ESP32, buck, dan relay ditaruh di dek atas, tidak tepat di bawah sambungan selang.
 
 ---
 
@@ -100,8 +95,8 @@ Lihat robot dari atas:
 ```
 Baterai 2S (+) ── saklar ──┬── L298N +12V
                            ├── Uno VIN
-                           └── buck IN+ ──► 5 V: ESP32, ESP32-CAM, servo, MQ-2, relay, pompa
-Baterai 2S (−) ────────────┴── GND semua modul (L298N, Uno, buck, ESP32, ESP32-CAM, relay, sensor)
+                           └── buck IN+ ──► 5 V: ESP32, servo, MQ-2, relay, pompa
+Baterai 2S (−) ────────────┴── GND semua modul (L298N, Uno, buck, ESP32, relay, sensor)
 ```
 
 1. Pasang 2 sel 18650 di holder 2S (+ BMS). Ukur dengan multimeter: harus **7,4–8,4 V**. Holder 4 sel juga
@@ -228,7 +223,7 @@ Catatan:
 
 - Pada kebanyakan modul, potensio biru hanya mengatur kapan pin **DO** dan LED kecilnya menyala, tidak
   mengubah angka AO. Karena firmware membaca AO, kalibrasi dilakukan lewat angka `FLAME_WARN` dan
-  `FLAME_DANGER` di sketch (langkah 11).
+  `FLAME_DANGER` di sketch (langkah 10).
 - Sensor ini juga peka sinar matahari dan lampu pijar. Uji dan pakai robot jauh dari jendela.
 - **Sketch bawaan memakai 2 sensor** (`FLAME_COUNT 2`, robot tim): Kiri di **A0**, Kanan di **A1**. Kalau
   memasang 3 sensor seperti langkah di atas, ubah jadi `3`. Dashboard menyesuaikan sendiri.
@@ -332,7 +327,7 @@ Dioda 1N4007 melintang di kabel pompa: sisi bergaris (katoda) ke (+), sisi lain 
    dipasang **2 dioda 1N4007 seri** dengan sisi bergaris menghadap ke pompa. Tiap dioda menurunkan ±0,9 V, jadi
    pompa kebagian ±5,5–6,5 V, bukan 7,4–8,4 V. Dioda pelindung yang melintang di kabel pompa tetap dipasang.
    Semburan terlalu lemah? Pakai 1 dioda saja, tapi pompanya jadi lebih cepat panas.
-7. Kalau ESP32 atau kamera ikut restart setiap pompa menyala, buck-nya kurang kuat. Pakai buck yang lebih
+7. Kalau ESP32 ikut restart setiap pompa menyala, buck-nya kurang kuat. Pakai buck yang lebih
    besar, atau buck kedua khusus untuk pompa.
 
 ---
@@ -409,44 +404,27 @@ Uno GND ───────────────── pin G papan ekstensi
 
 ---
 
-## 9. ESP32-CAM
-
-1. Buka `firmware/esp32cam_stream/esp32cam_stream.ino`. Nama kamera sudah `fireguard-cam` (`ROBOT_NAME`
-   bawaannya `"fireguard"`), dan kamera otomatis mencoba WiFi milik ESP32 (`fireguard-robot`). Kalau ESP32 memakai WiFi sendiri, tidak ada yang
-   perlu diubah. Kalau ESP32 memakai WiFi rumah/hotspot, atau password WiFi robot sudah diganti, buat tab
-   `secrets.h` dari `secrets.example.h` (sama seperti ESP32) dan isi `WIFI_SSID`, `WIFI_PASS`, `AP_PASS`.
-2. Board: **AI Thinker ESP32-CAM**, Partition Scheme **Minimal SPIFFS (1.9MB APP with OTA)** kalau kamera mau
-   di-update lewat WiFi nanti (bawaannya *Huge APP* yang tidak bisa OTA). Untuk upload: sambungkan **GPIO0 ke
-   GND**, tekan reset, upload, lalu lepas GPIO0 dan tekan reset lagi. Catat IP di Serial Monitor (115200).
-   Tidak punya ESP32-CAM-MB atau USB-TTL? Pakai Uno: jumper RESET–GND di Uno, lalu 5V–5V, GND–GND,
-   **D0 → U0R**, **D1 → U0T** (tidak disilang). Kalau gagal setelah tulisan "Changing baud rate", pilih board
-   ESP32 Wrover Module (PSRAM Enabled, Partition Scheme Minimal SPIFFS (1.9MB APP with OTA), Upload Speed 115200).
-3. Daya: **5V dan GND dari buck** (atau pin V/G papan ekstensi), sebaiknya dengan **kapasitor 470 µF** di pin
-   5V–GND-nya kalau ada (kaki minus kapasitor ke GND). Tidak ada kabel ke Uno.
-
----
-
-## 10. Sambungkan ke dashboard
+## 9. Sambungkan ke dashboard
 
 1. Robot memakai WiFi sendiri (`WIFI_SSID` tidak diisi)? Sambungkan laptop/HP ke WiFi `fireguard-robot`
    (password `kopak1234`), buka `fireguard/index.html` dari folder di laptop, lalu di pengaturan isi alamat robot
-   `192.168.4.1` dan alamat kamera `192.168.4.2` (kalau kosong, coba `192.168.4.3`). Selama tersambung ke WiFi
+   `192.168.4.1`. Selama tersambung ke WiFi
    robot, laptop tidak bisa internet. Kalau memakai WiFi rumah/hotspot, ikuti nomor berikut.
 
    Buka `fireguard/index.html` di laptop/HP yang tersambung ke WiFi yang sama. Untuk lomba atau demo, pakai
    hotspot HP sendiri: WiFi tempat acara belum tentu mengizinkan sesama perangkat saling terhubung, dan IP
    robot bisa dilihat langsung di daftar perangkat hotspot (namanya `fireguard`).
 2. Klik ikon roda gigi → mode **Langsung** → alamat robot: IP ESP32 dari Serial Monitor (mis. `192.168.1.24`)
-   → alamat kamera: IP ESP32-CAM, atau kosongkan kalau kamera belum dipasang → **Simpan & Sambungkan**.
+   → **Simpan & Sambungkan**.
    Alamat `fireguard.local` lebih praktis karena tidak berubah, tapi sering tidak jalan di HP Android, di
    sebagian laptop Windows, dan di WiFi kampus. Kalau statusnya terus "Menyambung...", kembali pakai IP.
 3. Status di pojok kanan atas harus **Terhubung**, kartu **Deteksi Api** menampilkan angka, gas menampilkan
-   "Pemanasan" sebentar, dan kamera tampil.
+   "Pemanasan" sebentar.
    - "Robot belum merespons": ESP32 tersambung tapi Uno diam. Cek kabel TX/RX dan pembagi tegangan.
 
 ---
 
-## 11. Kalibrasi jarak semprot
+## 10. Kalibrasi jarak semprot
 
 Bagian ini penting. FireGuard **tidak punya sensor rintangan**: di mode otomatis ia maju mendekati api dan
 baru berhenti kalau angka sensor api turun sampai `FLAME_DANGER`. Jadi angka itulah yang menentukan seberapa
@@ -466,7 +444,7 @@ dekat robot ke api sebelum menyemprot.
 
 ---
 
-## 12. Uji bertahap sebelum dilepas di lantai
+## 11. Uji bertahap sebelum dilepas di lantai
 
 Dengan roda **masih diangkat** dan ujung selang ke ember:
 
@@ -518,11 +496,10 @@ Lalu di lantai:
 | Relay diam dan LED-nya mati saat `PUMP 1` | VCC relay belum dapat 5 V (pin IN hanya sinyal, daya koil dari VCC), GND relay belum ke GND bersama, atau robot masih mode Otomatis: cek `"m":"M"` di telemetri |
 | Muncul `# Perintah tidak dikenal: GET..` | ada titik ikut terketik. Ketik perintahnya persis, mis. `GET` atau `MODE M`, tanpa titik atau titik dua |
 | Pompa cuma menyala sebentar saat diuji dari Serial Monitor | normal, pengaman 0,6 detik. Ketik `PUMP 1` berulang, atau tahan tombol di dashboard |
-| Uno/ESP32/kamera restart saat pompa menyala | dioda di pompa, buck kurang kuat, kabel daya terlalu kecil/panjang |
+| Uno/ESP32 restart saat pompa menyala | dioda di pompa, buck kurang kuat, kabel daya terlalu kecil/panjang |
 | Gas terus "Pemanasan" lebih dari 20 detik | Uno restart berulang (cek daya), karena hitungan pemanasan mulai lagi tiap Uno menyala |
 | Nilai gas tinggi terus / naik-turun | MQ-2 baru, belum dipanaskan lama; atur ulang `GAS_WARN` / `GAS_DANGER` |
 | Motor roda selalu kencang | jumper ENA/ENB di L298N belum dicabut |
-| Kamera sering putus / "Brownout" | daya ESP32-CAM kurang: kapasitor, kabel lebih pendek, buck lebih kuat |
 | Kompilasi ESP32 gagal: ratusan `undefined reference` (`String`, `millis`, `yield`), di akhir `final link failed` atau `unsupported binding` | cache kompilasi rusak, biasanya karena kompilasi sebelumnya dihentikan. Tutup Arduino IDE, buka `%LOCALAPPDATA%\arduino` lewat Win+R, hapus folder `sketches` dan `cores` (folder `Arduino15` jangan), lalu Verify lagi sampai selesai. Masih gagal dengan pesan yang sama: di Boards Manager pasang esp32 versi 3.x yang paling baru, hapus kedua folder tadi sekali lagi, lalu Verify |
 | Pojok kanan bawah Arduino IDE menulis `on COMx [not connected]`, padahal lampu ESP32 menyala | laptop tidak melihat ESP32 di port itu. Buka Tools → Port sebelum dan sesudah ESP32 dicolok, lalu pilih port yang baru muncul. Tidak ada port baru: buka Device Manager lalu colok ESP32. Muncul di *Other devices* bertanda kuning = driver belum terpasang (CP2102 → driver CP210x dari Silicon Labs, CH340 → CH341SER dari WCH, CH9102 → CH343SER dari WCH). Daftar tidak berubah sama sekali = kabelnya cuma kabel cas atau port USB laptop bermasalah: ganti kabel dan port |
 | Upload ESP32 gagal: `Could not open COMx, the port is busy or doesn't exist`, sering disertai `semaphore timeout` | cabut kabel ESP32 lalu buka Tools → Port. Kalau COMx masih ada, port itu bukan ESP32 (sering port Bluetooth laptop): pilih port yang muncul saat ESP32 dicolok. Kalau COMx ikut hilang: tutup program lain yang memakai port, colok ke port USB lain tanpa hub, Upload Speed 115200, ganti kabel, atau pasang ulang driver |

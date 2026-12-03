@@ -29,19 +29,19 @@ motor, jadi motor TT tetap kebagian tegangan yang sama seperti dengan 2 sel. Uru
 Baterai 2S (7,4 V) ──► saklar ──┬─► L298N terminal +12V  (motor roda)
                                 ├─► Uno pin VIN          (Uno punya regulator sendiri)
                                 ├─► COM relay motor sapu (khusus EcoBot)
-                                └─► Buck converter 5 V ≥ 2 A ──► ESP32, ESP32-CAM, servo, MQ-2, relay
+                                └─► Buck converter 5 V ≥ 2 A ──► ESP32, servo, MQ-2, relay
                                     (FireGuard: pakai buck ≥ 3 A, karena pompa juga ambil daya dari sini)
 GND baterai = GND L298N = GND Uno = GND buck = GND ESP = GND relay (semua GND harus disatukan)
 ```
 
-- **Jangan** menyuplai ESP32, ESP32-CAM, servo, atau MQ-2 dari pin 5 V Uno. Regulator Uno tidak kuat
+- **Jangan** menyuplai ESP32, servo, atau MQ-2 dari pin 5 V Uno. Regulator Uno tidak kuat
   (MQ-2 saja memakan ±150 mA untuk pemanasnya, servo dan WiFi ESP menarik arus lonjakan).
   Gejalanya: Uno restart sendiri saat servo bergerak atau ESP menyambung WiFi.
-- ESP32-CAM sangat sensitif. Pasang kapasitor 470 µF (atau lebih) dekat pin 5V-nya. "Brownout detector
-  was triggered" di Serial Monitor = daya kurang, bukan salah kode.
+- "Brownout detector was triggered" di Serial Monitor ESP32 = daya kurang (kabel V/GND longgar atau terlalu
+  tipis, atau buck kurang kuat), bukan salah kode.
 - Jumper 5V di L298N boleh dibiarkan terpasang (dia hanya dipakai sebagai regulator internal modul), tapi
   jangan ambil 5 V dari situ untuk beban lain.
-- Persen baterai di dashboard butuh pembagi tegangan (bagian 7). Tanpa itu, kolom baterai menampilkan "—".
+- Persen baterai di dashboard butuh pembagi tegangan (bagian 6). Tanpa itu, kolom baterai menampilkan "—".
 
 ## 2. L298N — driver motor roda (sama untuk kedua robot)
 
@@ -125,7 +125,7 @@ Sensor api (IR flame, 4 pin: VCC, GND, DO, AO): dipakai AO-nya, DO dibiarkan kos
 potensio biru hanya mengatur kapan pin DO dan LED kecilnya menyala, **tidak mengubah angka AO**. Jadi
 kalibrasinya lewat angka di sketch: `FLAME_WARN 700` (mulai mencari api) dan `FLAME_DANGER 400` (berhenti
 dan menyemprot). Karena FireGuard tidak punya sensor rintangan, `FLAME_DANGER` sekaligus menentukan seberapa
-dekat robot ke api; cara mengukurnya ada di RAKIT-FIREGUARD.md langkah 11. Sensor IR ini juga terpengaruh
+dekat robot ke api; cara mengukurnya ada di RAKIT-FIREGUARD.md langkah 10. Sensor IR ini juga terpengaruh
 cahaya matahari dan lampu pijar, jadi kalibrasi di tempat robot dipakai.
 
 **Soal jumlah sensor:** bawaan sketch adalah **2 sensor api (Kiri A0, Kanan A1) + 2 MQ-2 (A3, A4)**, sesuai
@@ -292,20 +292,7 @@ GND Uno ─────────────────────── GN
 - Alamat di dashboard: `fireguard.local` / `ecobot.local` (mDNS), atau IP yang tampil di Serial Monitor
   (ESP32). Di HP Android, `.local` kadang tidak terbaca. Pakai IP kalau begitu.
 
-## 6. ESP32-CAM
-
-Hanya butuh daya: 5 V stabil dan GND (bagian 1). Tidak ada kabel ke Uno.
-
-- Board di Arduino IDE: **AI Thinker ESP32-CAM**. Untuk upload: sambungkan **GPIO0 ke GND**, tekan reset,
-  upload, lepas GPIO0, tekan reset lagi. Pakai adaptor USB-serial (atau papan ESP32-CAM-MB).
-- Kamera mencoba dua WiFi bergantian: WiFi utama (`WIFI_SSID`) lalu WiFi milik ESP bridge (`ROBOT_AP_SSID`,
-  mode AP), supaya kamera tetap tersambung kalau WiFi utama hilang. Isi di `secrets.h`; `WIFI_SSID` yang
-  belum diisi dilewati.
-- Untuk update lewat WiFi, pilih Partition Scheme *Minimal SPIFFS (1.9MB APP with OTA)*.
-- Alamat kamera di dashboard: `fireguard-cam.local` / `ecobot-cam.local`, atau IP-nya. Hanya satu penonton
-  stream dalam satu waktu.
-
-## 7. Mengukur baterai (opsional)
+## 6. Mengukur baterai (opsional)
 
 ```
 + baterai ──[ 10 kΩ ]──┬──► A5 Uno

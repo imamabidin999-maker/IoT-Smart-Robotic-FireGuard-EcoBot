@@ -3,7 +3,7 @@
 
   Yang diurus di sini (sama untuk kedua robot):
     koneksi ke robot, jam, indikator koneksi & baterai, toggle Otomatis/Manual,
-    joystick + WASD, slider kecepatan, tombol berhenti darurat, panel kamera,
+    joystick + WASD, slider kecepatan, tombol berhenti darurat,
     kartu status sistem, kartu update firmware ESP (ota-panel.js), log aktivitas, banner peringatan,
     dialog pengaturan.
 
@@ -29,7 +29,7 @@
     /**
      * @param {{
      *   robot:string, title:string, simFactory:function,
-     *   defaults?:{host?:string, camera?:string},
+     *   defaults?:{host?:string},
      *   onInfo?:function, onTel?:function, render?:function, onEstop?:function, onConfig?:function
      * }} o
      */
@@ -69,13 +69,11 @@
         logList: need('logList'), btnLogExport: need('btnLogExport'), btnLogClear: need('btnLogClear'),
         sysConn: need('sysConn'), sysRtt: need('sysRtt'), sysRssi: need('sysRssi'), sysUptime: need('sysUptime'),
         sysIp: need('sysIp'), sysFw: need('sysFw'), sysBat: need('sysBat'),
-        camViewport: need('camViewport'),
       };
 
       this._buildToastRegion();
       this.alarm = new K.Alarm(document.title);
       this.log = new K.ActivityLog({ list: this.el.logList, storageKey: `kopak.${o.robot}.log.v1` });
-      this.camera = new K.CameraPanel(this.el.camViewport, { toast: (t, l) => this.toast(t, l) });
       const otaRoot = K.$('cardOta');
       this.ota = otaRoot && K.OtaPanel ? new K.OtaPanel(otaRoot, {
         send: (cmd) => this.send(cmd, true),
@@ -110,12 +108,11 @@
     // ================= konfigurasi =================
 
     _defaults() {
-      // host & kamera sengaja kosong: nilai saran (mis. fireguard.local) hanya muncul di dialog pengaturan,
+      // host sengaja kosong: nilai saran (mis. fireguard.local) hanya muncul di dialog pengaturan,
       // supaya dashboard tidak mencoba tersambung ke alamat yang belum pernah dikonfirmasi pengguna.
       return {
         mode: 'demo',
         host: '',
-        camera: '',
         mqttUrl: 'wss://broker.hivemq.com:8884/mqtt',
         mqttPrefix: 'kopak',
         mqttUser: '',
@@ -135,7 +132,8 @@
       if (!MODES.includes(cfg.mode)) cfg.mode = 'demo';
       cfg.cells = K.clamp(parseInt(cfg.cells, 10) || 2, 1, 4);
       cfg.speedCap = K.clamp(parseInt(cfg.speedCap, 10) || 160, 40, 255);
-      ['host', 'camera', 'mqttUrl', 'mqttPrefix', 'mqttUser', 'mqttPass'].forEach((k) => { if (typeof cfg[k] !== 'string') cfg[k] = def[k]; });
+      ['host', 'mqttUrl', 'mqttPrefix', 'mqttUser', 'mqttPass'].forEach((k) => { if (typeof cfg[k] !== 'string') cfg[k] = def[k]; });
+      delete cfg.camera;   // sisa versi lama yang masih memakai ESP32-CAM
       cfg.sound = cfg.sound !== false;
       cfg.notify = !!cfg.notify;
       return cfg;
@@ -156,7 +154,7 @@
       this.applyConfig();
     }
 
-    /** Terapkan this.cfg ke koneksi, kamera, alarm, dan tampilan. */
+    /** Terapkan this.cfg ke koneksi, alarm, dan tampilan. */
     applyConfig() {
       const cfg = this.cfg;
       document.body.dataset.linkMode = cfg.mode;
@@ -166,9 +164,6 @@
 
       this.el.speedCap.value = String(cfg.speedCap);
       this.el.speedCapValue.textContent = String(cfg.speedCap);
-
-      if (cfg.mode === 'demo') this.camera.configure('demo');
-      else this.camera.configure(cfg.camera ? 'stream' : 'none', cfg.camera);
 
       // koneksi baru = telemetri lama tidak berlaku lagi
       this.joystick.release();

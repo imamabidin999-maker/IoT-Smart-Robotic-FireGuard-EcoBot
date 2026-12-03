@@ -141,7 +141,6 @@ button:disabled { cursor: not-allowed; }
 .col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 
 #cardMovement { grid-area: A; }
-#cardFeed     { grid-area: B; }
 #cardSensors  { grid-area: D; }
 #cardActuator { grid-area: E; }
 #cardChart    { grid-area: H; }
@@ -219,45 +218,6 @@ button:disabled { cursor: not-allowed; }
 .kv-row { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; color: var(--text-2); }
 .kv-row .mono { color: var(--text); text-align: right; }
 
-/* ---------- Live feed ---------- */
-.viewport {
-  position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden;
-  background: repeating-linear-gradient(0deg, #14171A, #14171A 2px, #191D21 2px, #191D21 4px);
-  border: 1px solid var(--border-soft);
-  display: flex; align-items: center; justify-content: center;
-}
-.viewport:fullscreen { aspect-ratio: auto; border-radius: 0; border: 0; background: #000; }
-.viewport img, .viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-.viewport img[hidden], .viewport canvas[hidden] { display: none; }
-.viewport-live {
-  position: absolute; top: 14px; left: 14px; z-index: 2; display: flex; align-items: center; gap: 6px;
-  background: rgba(0,0,0,0.55); padding: 5px 10px; border-radius: 20px;
-  font-family: var(--font-mono); font-size: 10.5px; color: var(--text); letter-spacing: 0.04em;
-}
-.rec-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--off); display: inline-block; }
-.viewport[data-state="live"] .rec-dot { background: var(--danger); animation: blink 1.4s ease-in-out infinite; }
-.viewport[data-state="connecting"] .rec-dot { background: var(--warn); }
-.viewport-res {
-  position: absolute; bottom: 14px; right: 14px; z-index: 2;
-  font-family: var(--font-mono); font-size: 10.5px; color: var(--text-2);
-  background: rgba(0,0,0,0.55); padding: 4px 8px; border-radius: 6px;
-}
-.viewport-tools { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; gap: 6px; }
-.viewport-tools .icon-btn { background: rgba(0,0,0,0.55); border-color: rgba(255,255,255,0.14); width: 34px; height: 34px; }
-.viewport-tools .icon-btn[aria-pressed="true"] { background: var(--surface-3); color: var(--warn); border-color: var(--warn); }
-.viewport-quality {
-  position: absolute; bottom: 12px; left: 14px; z-index: 2;
-  background: rgba(0,0,0,0.55); color: var(--text-2); border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 6px; font-family: var(--font-mono); font-size: 10.5px; padding: 3px 4px;
-}
-.viewport-placeholder {
-  position: absolute; inset: 0; z-index: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  color: var(--text-3); font-size: 12px; text-align: center; padding: 0 24px;
-}
-.viewport-placeholder .ph-sub { font-size: 11px; color: var(--text-3); max-width: 360px; line-height: 1.45; }
-.viewport-placeholder[hidden] { display: none; }
-
 /* ---------- Kartu sensor ---------- */
 .sensor-list { display: flex; flex-direction: column; gap: 10px; }
 .sensor-card {
@@ -320,7 +280,7 @@ button:disabled { cursor: not-allowed; }
 .chart-legend .key i { width: 14px; height: 0; border-top: 2px solid currentColor; display: inline-block; border-radius: 2px; }
 .chart-legend .key b { font-weight: 500; color: var(--text-2); }
 .chart-legend .key .val { font-family: var(--font-mono); color: var(--text); }
-.chart-box { position: relative; width: 100%; height: 190px; }
+.chart-box { position: relative; width: 100%; height: 300px; }   /* desktop: kolom tengah cukup lega untuk grafik tinggi */
 .chart-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
 .chart-tip {
   position: absolute; z-index: 3; pointer-events: none; min-width: 120px;
@@ -340,7 +300,7 @@ button:disabled { cursor: not-allowed; }
 .chart-empty { font-size: 12px; color: var(--text-3); text-align: center; padding: 60px 10px; }
 
 /* ---------- Log aktivitas ---------- */
-.log-list { display: flex; flex-direction: column; gap: 12px; max-height: 300px; overflow-y: auto; padding-right: 4px; }
+.log-list { display: flex; flex-direction: column; gap: 12px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
 .log-row { display: flex; align-items: flex-start; gap: 10px; }
 .log-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; display: inline-block; background: var(--text-3); }
 .log-row[data-level="ok"] .log-dot { background: var(--safe); }
@@ -454,10 +414,11 @@ dialog.settings form { display: flex; flex-direction: column; max-height: calc(1
   .status-group { gap: 14px; }
 
   .col { display: contents; }
+  .chart-box { height: 190px; }
+  .log-list { max-height: 300px; }
   .board {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      "B B"
       "A D"
       "E H"
       "C S";
@@ -469,7 +430,6 @@ dialog.settings form { display: flex; flex-direction: column; max-height: calc(1
   .board {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "B"
       "A"
       "D"
       "E"
