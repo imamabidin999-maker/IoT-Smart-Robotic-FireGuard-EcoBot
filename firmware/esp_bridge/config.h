@@ -50,7 +50,7 @@
 
 // Dashboard langsung dari robot: ESP32 menyajikan halaman dashboard di http://<alamat robot>/ (port 80),
 // jadi HP cukup tersambung ke WiFi robot lalu membuka http://192.168.4.1, tanpa laptop. Memakai sekitar
-// 35 KB flash. 0 = matikan (mis. kalau flash penuh). Hanya ESP32. Halamannya ada di web_page.h.
+// 37 KB flash. 0 = matikan (mis. kalau flash penuh). Hanya ESP32. Halamannya ada di web_page.h.
 #ifndef WEB_DASHBOARD
   #define WEB_DASHBOARD 1
 #endif
