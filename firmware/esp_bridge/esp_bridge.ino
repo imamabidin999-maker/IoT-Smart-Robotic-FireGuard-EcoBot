@@ -8,7 +8,8 @@
     Uno  <--(Serial, teks per baris)--  ESP  <--  dashboard
 
   Jadi semua logika robot tetap ada di Uno. ESP menjawab "PING" sendiri (untuk mengukur latensi dan
-  kekuatan sinyal), memberi tahu alamat IP-nya, dan mengurus update firmware-nya sendiri lewat WiFi:
+  kekuatan sinyal), memberi tahu alamat IP-nya, menyajikan halaman dashboard untuk HP di
+  http://<alamat robot>/ (ESP32, lihat web_server.h), dan mengurus update firmware-nya sendiri lewat WiFi:
     - Push OTA : upload dari Arduino IDE lewat port jaringan (butuh OTA_PASSWORD)
     - Pull OTA : ESP mengecek server update, dipasang setelah disetujui dari dashboard
     - Safe OTA : firmware baru diperiksa dulu (health check), kalau gagal kembali ke versi lama
@@ -236,6 +237,11 @@ static void paramSync(unsigned long now) {
 #endif
 
 // ------------------------------------------------------------------
+//  Dashboard langsung dari robot (http://<alamat robot>/), lihat web_server.h
+// ------------------------------------------------------------------
+#include "web_server.h"
+
+// ------------------------------------------------------------------
 //  Perintah dari dashboard
 // ------------------------------------------------------------------
 static void sendBridgeInfo(Source src, uint8_t num) {
@@ -439,6 +445,7 @@ void setup() {
   if (!otaPushOn) MDNS.begin(NET_HOSTNAME);
   MDNS.addService("ws", "tcp", WS_PORT);
   LOG("mDNS: %s.local\n", NET_HOSTNAME);
+  webBegin();                       // dashboard untuk HP di http://<alamat robot>/
 
   ws.begin();
   ws.onEvent(onWsEvent);
@@ -461,6 +468,7 @@ void loop() {
 #endif
   otaLoop();
   ws.loop();
+  webLoop();
   readUno();
   paramSync(millis());
 #if USE_MQTT

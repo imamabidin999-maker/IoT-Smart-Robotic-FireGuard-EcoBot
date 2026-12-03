@@ -41,6 +41,21 @@ int g_boot = 0;
 int g_running = 0;
 std::vector<SimTimer*> g_timers;
 std::deque<SimWsEvent> g_ws_queue;
+std::deque<std::shared_ptr<SimHttpConn>> g_http_pending;
+
+// jawaban server HTTP sketch, diringkas satu baris:
+//   HTTP<id> <baris status> | header: nilai; ... | body <panjang> <fnv1a32>
+void sim_http_closed(SimHttpConn& c) {
+  if (c.out.empty()) { ::printf("HTTP%d ditutup tanpa jawaban\n", c.id); return; }
+  size_t he = c.out.find("\r\n\r\n");
+  std::string head = c.out.substr(0, he == std::string::npos ? c.out.size() : he);
+  std::string body = he == std::string::npos ? "" : c.out.substr(he + 4);
+  uint32_t h = 2166136261u;
+  for (unsigned char ch : body) { h ^= ch; h *= 16777619u; }
+  std::string line;
+  for (char ch : head) line += (ch == '\r') ? ' ' : (ch == '\n' ? '|' : ch);
+  ::printf("HTTP%d %s | body %zu %08x\n", c.id, line.c_str(), body.size(), h);
+}
 std::string g_push_file, g_push_pass;
 
 static std::string g_state = ".", g_server = ".", g_tls_needle;
@@ -391,6 +406,19 @@ int main() {
       g_ws_queue.push_back({WStype_DISCONNECTED, ""});
     } else if (cmd == "WS") {
       g_ws_queue.push_back({WStype_TEXT, arg});
+    } else if (cmd == "HTTP" || cmd == "HTTPHALF" || cmd == "HTTPIDLE") {
+      // HTTP <id> <baris permintaan>     : browser mengirim permintaan lengkap
+      // HTTPHALF <id> <baris permintaan> : hanya baris pertama, header tidak pernah selesai
+      // HTTPIDLE <id>                    : koneksi dibuka tapi tidak mengirim apa-apa
+      auto c = std::make_shared<SimHttpConn>();
+      std::istringstream is(arg);
+      is >> c->id;
+      std::string req;
+      std::getline(is, req);
+      if (!req.empty() && req[0] == ' ') req.erase(0, 1);
+      if (cmd == "HTTP") c->in = req + "\r\nHost: 192.168.4.1\r\nAccept-Encoding: gzip, deflate\r\n\r\n";
+      else if (cmd == "HTTPHALF") c->in = req + "\r\nHost: 192.168.4.1\r\n";
+      g_http_pending.push_back(c);
     } else if (cmd == "SER") {
       for (char c : arg) Serial.in.push_back(c);
     } else if (cmd == "PUSH") {

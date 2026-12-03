@@ -14,3 +14,6 @@ tests/bridge-host/.build/
 tests/bridge-host/.deps/
 __pycache__/
 firmware/**/build/
+
+# salinan halaman robot untuk dilihat (sumber resminya firmware/esp_bridge/web_page.h)
+tools/robot-web/dist/

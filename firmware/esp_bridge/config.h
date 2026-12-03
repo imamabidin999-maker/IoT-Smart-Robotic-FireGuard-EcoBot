@@ -47,6 +47,13 @@
 #endif
 
 #define WS_PORT      81
+
+// Dashboard langsung dari robot: ESP32 menyajikan halaman dashboard di http://<alamat robot>/ (port 80),
+// jadi HP cukup tersambung ke WiFi robot lalu membuka http://192.168.4.1, tanpa laptop. Memakai sekitar
+// 35 KB flash. 0 = matikan (mis. kalau flash penuh). Hanya ESP32. Halamannya ada di web_page.h.
+#ifndef WEB_DASHBOARD
+  #define WEB_DASHBOARD 1
+#endif
 #define UART_BAUD    57600              // harus sama dengan SERIAL_BAUD di sketch Uno
 #define UART_RX_PIN  16                 // hanya dipakai di ESP32 (RX2)
 #define UART_TX_PIN  17                 // hanya dipakai di ESP32 (TX2)

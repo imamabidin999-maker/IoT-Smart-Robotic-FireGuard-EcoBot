@@ -1,5 +1,6 @@
 # Pemeriksaan otomatis setiap ada perubahan:
-#   - tes   : logika firmware Uno, simulasi OTA ESP bridge, alat OTA (Python), dashboard (Playwright)
+#   - tes   : logika firmware Uno, simulasi OTA & server dashboard ESP bridge, alat OTA (Python),
+#             dashboard (Playwright), halaman dashboard di firmware ESP32 (web_page.h) tidak ketinggalan
 #   - build : semua sketch dikompilasi dengan core asli (Uno, ESP32, ESP8266), lalu file
 #             .bin ESP diperiksa publish_fw.py (penanda versi ada, muat di slot OTA)
 name: CI
@@ -25,8 +26,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libmbedtls-dev
       - name: Firmware Uno (di PC)
         run: node --test tests/firmware-host/firmware.test.mjs
-      - name: OTA ESP bridge (simulasi ESP32)
-        run: node --test tests/bridge-host/core.test.mjs tests/bridge-host/ota.test.mjs
+      - name: OTA & dashboard dari ESP bridge (simulasi ESP32)
+        run: node --test tests/bridge-host/core.test.mjs tests/bridge-host/ota.test.mjs tests/bridge-host/web.test.mjs
+      - name: Halaman dashboard di firmware ESP32 (web_page.h) sesuai dashboard terbaru
+        run: |
+          npm ci --prefix tools/robot-web
+          node tools/robot-web/build.mjs --check
       - name: Alat OTA (publish_fw.py, keygen.py)
         run: python3 -m unittest discover -s tools/ota -p "test_*.py" -v
 
@@ -79,7 +84,9 @@ jobs:
 
       - name: ESP bridge (ESP32, pengaturan bawaan)
         run: |
-          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out/bridge firmware/esp_bridge
+          set -o pipefail
+          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out/bridge firmware/esp_bridge | tee "$RUNNER_TEMP/ukuran.txt"
+          echo "::notice title=Flash esp_bridge FireGuard (esp32 ${{ matrix.esp32 }})::$(grep -o 'Sketch uses.*' "$RUNNER_TEMP/ukuran.txt")"
           python3 tools/ota/publish_fw.py --root out/srv --group kel04 --base-url http://192.168.10.23:8000 \
             --channel both --tanpa-tanda-tangan --bin out/bridge/esp_bridge.ino.bin
 
@@ -92,7 +99,9 @@ jobs:
           sed -i 's/^#define FW_VERSION "[0-9.]*"/#define FW_VERSION "9.9.9"/; s/^#define ROLLBACK_BOOTLOADER  0/#define ROLLBACK_BOOTLOADER  1/; s/^#define FAULT_MODE 0/#define FAULT_MODE 2/; s/^#define PARAM_API_WASPADA    0/#define PARAM_API_WASPADA    650/; s/^#define PARAM_API_BAHAYA     0/#define PARAM_API_BAHAYA     350/' config.h
           python3 ../../tools/ota/keygen.py --key "$RUNNER_TEMP/kunci.pem" --header ota_pubkey.h
           cd ../..
-          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out/bridge2 firmware/esp_bridge
+          set -o pipefail
+          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out/bridge2 firmware/esp_bridge | tee "$RUNNER_TEMP/ukuran.txt"
+          echo "::notice title=Flash esp_bridge lengkap: HTTPS+MQTT+tanda tangan (esp32 ${{ matrix.esp32 }})::$(grep -o 'Sketch uses.*' "$RUNNER_TEMP/ukuran.txt")"
           python3 tools/ota/publish_fw.py --root out/srv2 --group kel04 --base-url https://contoh.github.io/fireguard-ota \
             --channel both --key "$RUNNER_TEMP/kunci.pem" --bin out/bridge2/esp_bridge.ino.bin
           grep -q '"version": "9.9.9"' out/srv2/kel04/manifest-fireguard-bridge.json
@@ -105,7 +114,9 @@ jobs:
           echo '#define ROBOT_NAME "ecobot"' >> secrets.h
           sed -i 's/^#define PARAM_JARAK_DEPAN    0/#define PARAM_JARAK_DEPAN    30/; s/^#define PARAM_PWM_MAJU       0/#define PARAM_PWM_MAJU       120/' config.h
           cd ../..
-          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out/bridge-eco firmware/esp_bridge
+          set -o pipefail
+          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out/bridge-eco firmware/esp_bridge | tee "$RUNNER_TEMP/ukuran.txt"
+          echo "::notice title=Flash esp_bridge EcoBot (esp32 ${{ matrix.esp32 }})::$(grep -o 'Sketch uses.*' "$RUNNER_TEMP/ukuran.txt")"
           python3 tools/ota/publish_fw.py --root out/srv-eco --group kel04 --base-url http://192.168.10.23:8000 \
             --channel both --tanpa-tanda-tangan --bin out/bridge-eco/esp_bridge.ino.bin
           test -f out/srv-eco/kel04/manifest-ecobot-bridge.json

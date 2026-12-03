@@ -16,6 +16,8 @@ import {
   joystickCenter, sleep, ROOT, SHOTS,
 } from './helpers.mjs';
 
+import { pagesFromHeader } from '../bridge-host/webpage.mjs';
+
 const require = createRequire(import.meta.url);
 const mock = require(path.join(ROOT, 'tools/mock-robot/index.js'));
 
@@ -1110,3 +1112,60 @@ test('ecobot WebSocket: sensor ultrasonik lepas ditandai, ada banner & log, mode
     });
   } finally { await srv.close(); }
 });
+
+// =====================================================================
+//  Dashboard yang disajikan ESP32 sendiri (halaman satu file di firmware/esp_bridge/web_page.h)
+// =====================================================================
+/** server tiruan ESP32: jawabannya sama dengan web_server.h (gzip dari flash, favicon 204, alamat lain -> /) */
+function espWebServer(gz) {
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/' || u.pathname === '/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': gz.length, 'Cache-Control': 'no-cache', Connection: 'close' });
+      res.end(req.method === 'HEAD' ? undefined : gz);
+    } else if (u.pathname === '/favicon.ico') { res.writeHead(204); res.end(); }
+    else { res.writeHead(302, { Location: '/' }); res.end(); }
+  });
+  return new Promise((r) => srv.listen(0, '127.0.0.1', () => r(srv)));
+}
+
+const ESP_PAGES = pagesFromHeader();
+for (const robot of ROBOTS) {
+  test(`${robot} dari ESP32: halaman satu file langsung tersambung ke robot tanpa mengisi alamat, tanpa file lain, tanpa MQTT`, async () => {
+    const p = ports();
+    const srv = mock.start({ robot, ws: p.ws, mqttWs: 0, prefix: 'kopak', quiet: true });
+    const web = await espWebServer(ESP_PAGES[robot.toUpperCase()]);
+    const url = `http://127.0.0.1:${web.address().port}/?ws=${p.ws}`;
+    try {
+      await run(robot, { url, viewport: { width: 390, height: 844 }, allow: NET_NOISE, label: 'halaman dari ESP32' }, async ({ page }) => {
+        await waitText(page, '#connText', /^Terhubung$/, 6000);
+        assert.equal(await page.locator('#demoChip').isVisible(), false);
+        assert.match(await text(page, '#sysConn'), /WebSocket · tersambung/);
+        assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').length), 0, 'tidak ada file lain yang dimuat (CSS/JS/font)');
+        assert.equal(await page.locator('a[aria-label="Kembali ke pilihan robot"]').count(), 0);
+        await page.waitForSelector('.sensor-card[data-status="ok"]', { timeout: 5000 });
+        await page.screenshot({ path: path.join(SHOTS, `${robot}-dari-esp32-hp.png`), fullPage: false });
+
+        // perintah sampai ke robot (bolak-balik, karena EcoBot sudah Manual sejak menyala)
+        await page.click('#btnAuto'); await waitMode(page, 'A');
+        await page.click('#btnManual'); await waitMode(page, 'M');
+        assert.ok(srv.received.some((r) => r.line === 'MODE M'), 'perintah MODE M sampai ke robot');
+
+        // pengaturan: alamat sudah terisi alamat robot itu sendiri, MQTT tidak ditawarkan
+        await page.click('#btnSettings');
+        assert.equal(await page.locator('#modeMqtt, label[for="modeMqtt"]').count(), 0);
+        assert.equal(await page.locator('#modeWs').isChecked(), true);
+        assert.equal(await page.inputValue('#fHost'), `127.0.0.1:${p.ws}`);
+        assert.equal(await text(page, '#btnReset'), 'Kembalikan ke awal');
+        await page.click('#btnReset');
+        await waitLog(page, /Pengaturan dikembalikan ke awal/);
+        await waitText(page, '#connText', /^Terhubung$/, 6000);
+
+        // pengaturan MQTT lama yang tersimpan di browser tidak dipakai di halaman ini
+        await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ mode: 'mqtt', mqttUrl: 'wss://x.invalid/mqtt' })), `kopak.${robot}.cfg.v1`);
+        await page.reload();
+        await waitText(page, '#connText', /^Terhubung$/, 6000);
+      });
+    } finally { web.close(); await srv.close(); }
+  });
+}

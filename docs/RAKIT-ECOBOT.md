@@ -359,6 +359,8 @@ Uno D0 (RX) ◄──────────── pin S 17 papan ekstensi (GPI
    Selama tersambung ke WiFi robot, laptop tidak bisa internet.
 2. Status di pojok kanan atas harus **Terhubung**, dan lima kartu sensor menampilkan jarak.
    - "Robot belum merespons": ESP32 tersambung tapi Uno diam. Cek kabel D0/D1, resistor, dan pin S16/S17.
+   - **Dari HP tanpa laptop:** sambungkan HP ke WiFi `ecobot-robot`, matikan data seluler, lalu buka
+     **`http://192.168.4.1`**. Dashboard EcoBot disimpan di ESP32 dan langsung tersambung ke robot.
 3. **Dua robot sekaligus:** FireGuard dan EcoBot masing-masing membuat WiFi sendiri dengan alamat yang sama
    (`192.168.4.1`), jadi satu laptop hanya bisa ke salah satunya dalam satu waktu. Mau memantau keduanya
    bersamaan? Pakai satu hotspot HP untuk semua: isi `WIFI_SSID` dan `WIFI_PASS` hotspot itu di `secrets.h`

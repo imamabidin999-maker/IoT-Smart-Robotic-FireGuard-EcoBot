@@ -421,6 +421,10 @@ Uno GND ───────────────── pin G papan ekstensi
 3. Status di pojok kanan atas harus **Terhubung**, kartu **Deteksi Api** menampilkan angka, gas menampilkan
    "Pemanasan" sebentar.
    - "Robot belum merespons": ESP32 tersambung tapi Uno diam. Cek kabel TX/RX dan pembagi tegangan.
+4. **Dari HP tanpa laptop:** sambungkan HP ke WiFi `fireguard-robot`, **matikan data seluler** (kalau tidak, HP
+   sering mengirim lewat data seluler dan halaman tidak terbuka), lalu buka **`http://192.168.4.1`** di Chrome.
+   Dashboard disimpan di ESP32 sendiri dan langsung tersambung ke robot, tidak perlu mengisi alamat. Di WiFi
+   rumah/hotspot, pakai IP robot dari Serial Monitor (`Dashboard dari HP/laptop: http://...`).
 
 ---
 

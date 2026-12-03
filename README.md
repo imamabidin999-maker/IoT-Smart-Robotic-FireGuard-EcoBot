@@ -33,6 +33,19 @@ dengan data sungguhan.
 4. **Di dashboard**, klik ikon roda gigi → mode **Langsung** → isi alamat robot (mis. `fireguard.local` atau IP-nya) → Simpan.
    Pengaturan tersimpan di browser.
 
+### Membuka dashboard dari HP (tanpa laptop)
+
+ESP32 menyimpan dashboard robotnya sendiri. Sambungkan HP ke WiFi robot (`fireguard-robot` atau `ecobot-robot`,
+password `kopak1234`), **matikan data seluler**, lalu buka **`http://192.168.4.1`** di Chrome/Safari. Dashboard langsung
+tersambung ke robot itu, tanpa perlu mengisi alamat. Kalau robot memakai WiFi rumah/hotspot, ganti dengan IP robot
+(tertulis di Serial Monitor ESP32: `Dashboard dari HP/laptop: http://...`).
+
+Versi di ESP32 sama dengan dashboard biasa, hanya tanpa font khusus dan tanpa mode MQTT supaya muat di memori.
+Halamannya dibuat dari folder `fireguard/`, `ecobot/`, dan `shared/` oleh `tools/robot-web/build.mjs` dan tersimpan di
+`firmware/esp_bridge/web_page.h`. **Setiap kali dashboard diubah**, buat ulang file itu
+(`cd tools/robot-web && npm install && node build.mjs`) lalu upload ulang ESP32. GitHub Actions memeriksa file itu
+tidak tertinggal.
+
 Dashboard bisa dibuka lewat `file://` atau `http://`. Kalau dibuka lewat **https** (mis. GitHub Pages), browser memblokir koneksi
 `ws://` ke robot. Untuk kasus itu pakai mode MQTT, atau jalankan dashboard dari laptop.
 
@@ -66,6 +79,7 @@ Yang sudah ada di mockup dipertahankan (joystick, WASD, toggle Otomatis/Manual, 
 Kartu capit EcoBot diganti kartu **Sapu & Wadah** karena konsepnya berubah menjadi robot penyapu.
 Yang saya tambah atau perbaiki:
 
+- **Bisa dibuka langsung dari robot**: HP cukup tersambung ke WiFi robot lalu membuka `http://192.168.4.1`.
 - **Koneksi sungguhan**: WebSocket langsung atau MQTT, sambung ulang otomatis, dan status yang jujur:
   *Terhubung*, *Robot belum merespons* (ESP hidup tapi Arduino diam, biasanya kabel TX/RX), *Menyambung…*, *Terputus*.
   Kalau robot tidak terjangkau, semua data tampil "Offline" dan kontrol dimatikan, bukan menampilkan angka lama.
@@ -123,13 +137,16 @@ Yang sudah dijalankan otomatis:
   digital, parameter robot lewat OTA, dan versi EcoBot (ditahan saat sapu berputar, sensor ultrasonik lepas → rollback, parameter
   jarak menghindar). Tanda tangan buatan `tools/ota` diperiksa dengan mbedTLS (library yang sama dengan ESP32)
   dan OpenSSL.
+- **Dashboard dari ESP32** (`tests/bridge-host/web.test.mjs`, 4 skenario): server HTTP di `esp_bridge.ino` yang asli dijalankan
+  di ESP32 tiruan; halaman yang dikirim harus sama persis dengan isi `web_page.h`, alamat lain diarahkan ke halaman utama,
+  dan koneksi browser yang menganggur tidak boleh menahan robot.
 - **Alat OTA** (`tools/ota/test_ota_tools.py`): penerbitan manifest, penolakan file yang salah, tanda tangan.
-- **Dashboard** diuji di Chromium sungguhan (`tests/e2e`, 64 skenario): mode Demo, WebSocket, dan MQTT terhadap robot palsu
+- **Dashboard** diuji di Chromium sungguhan (`tests/e2e`, 66 skenario): mode Demo, WebSocket, dan MQTT terhadap robot palsu
   (`tools/mock-robot`), termasuk server mati lalu hidup lagi, lima ukuran layar, kartu Update Firmware ESP,
-  dan tampilan kabel sensor lepas di kedua robot. Setiap tes memastikan **tidak ada satu pun error/peringatan konsol, error halaman, atau request gagal**.
+  tampilan kabel sensor lepas di kedua robot, dan halaman dari ESP32 yang langsung tersambung tanpa mengisi alamat. Setiap tes memastikan **tidak ada satu pun error/peringatan konsol, error halaman, atau request gagal**.
 - **GitHub Actions** (`.github/workflows/ci.yml`) menjalankan semua tes di atas dan mengompilasi setiap sketch dengan core asli
   (Uno, ESP32 core 3.0.7 dan core terbaru, saat ini 4.0.0, ESP8266, dan bridge versi EcoBot), lalu memeriksa file `.bin` ESP
-  dengan `publish_fw.py`.
+  dengan `publish_fw.py`. Ukuran firmware ESP32 dilaporkan di setiap run, dan `web_page.h` dicek masih sesuai dashboard terbaru.
 
 ```bash
 # sekali saja
@@ -143,7 +160,8 @@ python3 -m unittest discover -s tools/ota -p "test_*.py"
 **Yang belum bisa saya uji, dan perlu Anda lihat sendiri:**
 
 - Sketch ESP (`esp_bridge`) hanya dikompilasi (GitHub Actions) dan dijalankan di atas tiruan, belum di papan asli.
-  Terutama yang bergantung pada perangkat keras: rollback lewat bootloader dan HTTPS ke GitHub Pages.
+  Terutama yang bergantung pada perangkat keras: rollback lewat bootloader, HTTPS ke GitHub Pages, dan dashboard yang dibuka
+  dari HP di `http://192.168.4.1` (coba sekali di HP Android dan iPhone, dengan data seluler dimatikan).
 - Deteksi kabel sensor lepas di Uno sudah diuji dengan pin tiruan; di papan asli, coba cabut kabel AO satu sensor dan pastikan
   kartunya menulis *Kabel lepas* dalam beberapa detik.
 - Wiring dan perilaku di perangkat keras asli (arus motor, servo, sensor sebenarnya). Ambang sensor api/gas dan jarak EcoBot
@@ -189,6 +207,7 @@ shared/                     dipakai keduanya: css, font, library MQTT, js (konek
 firmware/                   sketch Arduino Uno (2), ESP bridge, tes_motor (uji roda tanpa perintah)
 docs/                       PROTOKOL.md, WIRING.md, RAKIT-FIREGUARD.md, RAKIT-ECOBOT.md
 tools/mock-robot/           robot palsu (WebSocket, MQTT) untuk uji dan coba-coba
+tools/robot-web/            membuat halaman dashboard satu file untuk disimpan di ESP32 (web_page.h)
 tests/                      uji dashboard (Playwright) dan uji logika firmware (di PC)
 ```
 

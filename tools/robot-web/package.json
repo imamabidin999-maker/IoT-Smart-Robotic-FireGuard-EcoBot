@@ -1,0 +1,14 @@
+{
+  "name": "kopak-robot-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Membuat halaman dashboard satu file (gzip) yang disimpan di firmware ESP32, supaya HP bisa membuka dashboard langsung dari robot",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

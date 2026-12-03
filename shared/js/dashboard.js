@@ -93,7 +93,7 @@
 
       this.settings = new K.SettingsDialog({
         title: o.title,
-        suggestions: o.defaults || {},
+        suggestions: K.robotPage ? { host: K.robotPage.host } : (o.defaults || {}),
         onSave: (patch) => this._saveConfig(patch),
         onReset: () => this._resetConfig(),
       });
@@ -110,9 +110,11 @@
     _defaults() {
       // host sengaja kosong: nilai saran (mis. fireguard.local) hanya muncul di dialog pengaturan,
       // supaya dashboard tidak mencoba tersambung ke alamat yang belum pernah dikonfirmasi pengguna.
+      // Pengecualian: halaman yang disajikan robot sendiri langsung tersambung ke robot itu.
+      const rp = K.robotPage;
       return {
-        mode: 'demo',
-        host: '',
+        mode: rp ? 'ws' : 'demo',
+        host: rp ? rp.host : '',
         mqttUrl: 'wss://broker.hivemq.com:8884/mqtt',
         mqttPrefix: 'kopak',
         mqttUser: '',
@@ -129,10 +131,12 @@
       const saved = K.store.get(this.cfgKey, null);
       if (!saved || typeof saved !== 'object') return def;
       const cfg = Object.assign({}, def, saved);
-      if (!MODES.includes(cfg.mode)) cfg.mode = 'demo';
+      if (!MODES.includes(cfg.mode)) cfg.mode = def.mode;
+      if (K.robotPage && cfg.mode === 'mqtt') cfg.mode = 'ws';     // halaman dari robot tidak membawa library MQTT
       cfg.cells = K.clamp(parseInt(cfg.cells, 10) || 2, 1, 4);
       cfg.speedCap = K.clamp(parseInt(cfg.speedCap, 10) || 160, 40, 255);
       ['host', 'mqttUrl', 'mqttPrefix', 'mqttUser', 'mqttPass'].forEach((k) => { if (typeof cfg[k] !== 'string') cfg[k] = def[k]; });
+      if (cfg.mode === 'ws' && !cfg.host) cfg.host = def.host;
       delete cfg.camera;   // sisa versi lama yang masih memakai ESP32-CAM
       cfg.sound = cfg.sound !== false;
       cfg.notify = !!cfg.notify;
@@ -150,7 +154,7 @@
     _resetConfig() {
       this.cfg = this._defaults();
       K.store.remove(this.cfgKey);
-      this.log.add('info', 'Pengaturan dikembalikan ke Demo');
+      this.log.add('info', K.robotPage ? 'Pengaturan dikembalikan ke awal' : 'Pengaturan dikembalikan ke Demo');
       this.applyConfig();
     }
 

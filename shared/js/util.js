@@ -79,6 +79,19 @@
     return `ws://${hp.host}:${hp.port || 81}`;
   };
 
+  /**
+   * Halaman yang disajikan ESP32 robot sendiri (http://192.168.4.1/, dibuat tools/robot-web/build.mjs)
+   * ditandai <meta name="kopak-robot-page">. Di halaman itu dashboard langsung tersambung ke robot yang
+   * menyajikannya, jadi alamat robot tidak perlu diisi. Port WebSocket bawaan 81; ?ws=PORT kalau berbeda.
+   * Nilainya null kalau dashboard dibuka dengan cara lain (file://, server laptop, GitHub Pages).
+   */
+  K.robotPage = (() => {
+    if (!global.document || !document.querySelector('meta[name="kopak-robot-page"]')) return null;
+    const port = parseInt(new URLSearchParams(global.location.search).get('ws') || '', 10);
+    const extra = port > 0 && port < 65536 && port !== 81 ? ':' + port : '';
+    return { host: global.location.hostname + extra };
+  })();
+
   // ---------- Baterai Li-ion ----------
 
   // Kurva tegangan per sel (kira-kira, tanpa beban berat). Cukup untuk indikator kasar.

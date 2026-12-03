@@ -21,6 +21,7 @@
 #include <vector>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <map>
 #include <algorithm>
 #include <ctime>
@@ -163,19 +164,67 @@ extern WiFiClass WiFi;
 
 inline void configTime(long, int, const char*, const char* = nullptr, const char* = nullptr) {}
 
+// Koneksi dari "browser" ke server HTTP sketch (WiFiServer di bawah). Harness membuatnya lewat perintah
+// HTTP/HTTPIDLE/HTTPHALF, lalu mencetak jawaban sketch saat koneksi ditutup (lihat sim_http_closed).
+struct SimHttpConn {
+  int id = 0;
+  std::string in;          // yang dikirim browser
+  size_t pos = 0;
+  std::string out;         // jawaban sketch
+  bool stopped = false;
+};
+void sim_http_closed(SimHttpConn& c);
+
 class WiFiClient {
  public:
   virtual ~WiFiClient() {}
-  int available() { return (int)(data.size() - pos); }
+  int available() {
+    if (hc) return hc->stopped ? 0 : (int)(hc->in.size() - hc->pos);
+    return (int)(data.size() - pos);
+  }
   int read(uint8_t* b, size_t n) {
     size_t k = std::min(n, data.size() - pos);
     memcpy(b, data.data() + pos, k);
     pos += k;
     return (int)k;
   }
-  bool connected() { return pos < data.size(); }
+  int read() {
+    if (!hc || hc->stopped || hc->pos >= hc->in.size()) return -1;
+    return (uint8_t)hc->in[hc->pos++];
+  }
+  size_t write(const uint8_t* b, size_t n) {
+    if (!hc || hc->stopped) return 0;
+    hc->out.append((const char*)b, n);
+    return n;
+  }
+  size_t write(uint8_t b) { return write(&b, 1); }
+  bool connected() {
+    if (hc) return !hc->stopped;   // browser tiruan tidak pernah menutup duluan
+    return pos < data.size();
+  }
+  void stop() {
+    if (hc && !hc->stopped) { hc->stopped = true; sim_http_closed(*hc); }
+  }
+  explicit operator bool() const { return hc && !hc->stopped; }
   std::string data;
   size_t pos = 0;
+  std::shared_ptr<SimHttpConn> hc;
+};
+
+extern std::deque<std::shared_ptr<SimHttpConn>> g_http_pending;
+class WiFiServer {
+ public:
+  explicit WiFiServer(uint16_t port) : port_(port) {}
+  void begin() { printf("HTTPSRV %u\n", port_); }
+  WiFiClient accept() {
+    WiFiClient c;
+    if (!g_http_pending.empty()) { c.hc = g_http_pending.front(); g_http_pending.pop_front(); }
+    return c;
+  }
+  WiFiClient available() { return accept(); }
+
+ private:
+  uint16_t port_;
 };
 
 class WiFiClientSecure : public WiFiClient {

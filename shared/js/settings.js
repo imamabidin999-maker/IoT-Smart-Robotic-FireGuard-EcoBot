@@ -119,6 +119,12 @@
       this.suggestedHost = sug.host || '';
       this.f.host.placeholder = sug.host ? `${sug.host} atau 192.168.1.20` : '192.168.1.20';
       this.f.url.placeholder = 'wss://broker.hivemq.com:8884/mqtt';
+      if (K.robotPage) {
+        // halaman dari robot: selalu tersambung langsung ke robot ini, library MQTT tidak ikut dimuat
+        $('modeMqtt').remove();
+        dlg.querySelector('label[for="modeMqtt"]').remove();
+        $('btnReset').textContent = 'Kembalikan ke awal';
+      }
 
       dlg.querySelectorAll('input[name="mode"]').forEach((r) => r.addEventListener('change', () => this._syncMode()));
       $('dlgClose').addEventListener('click', () => dlg.close());
