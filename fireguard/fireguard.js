@@ -28,7 +28,7 @@
   const el = {
     flameList: $('flameList'), gasList: $('gasList'), gasSub: $('gasSub'), sensorNote: $('sensorNote'),
     pumpBox: $('pumpBox'), pumpText: $('pumpText'), pumpBtn: $('pumpBtn'),
-    nozSlider: $('nozSlider'), nozAngle: $('nozAngle'), robotState: $('robotState'),
+    nozRow: $('nozRow'), nozSlider: $('nozSlider'), nozAngle: $('nozAngle'), robotState: $('robotState'),
     chartMount: $('chartMount'), tabFlame: $('tabFlame'), tabGas: $('tabGas'),
     win60: $('win60'), win300: $('win300'), btnTable: $('btnTable'), btnCsv: $('btnCsv'), chartNote: $('chartNote'),
   };
@@ -379,7 +379,10 @@
       th = { fw: +info.th.fw || DEFAULT_TH.fw, fd: +info.th.fd || DEFAULT_TH.fd, gw: +info.th.gw || DEFAULT_TH.gw, gd: +info.th.gd || DEFAULT_TH.gd };
       applyThresholds();
     }
-    if (info.noz && isFinite(info.noz.min) && isFinite(info.noz.max)) {
+    // slider nozzle hanya ditampilkan kalau Uno memakai servo nozzle (USE_NOZZLE 1 mengirim "noz")
+    const hasNoz = !!(info.noz && isFinite(info.noz.min) && isFinite(info.noz.max));
+    el.nozRow.hidden = !hasNoz;
+    if (hasNoz) {
       el.nozSlider.min = String(info.noz.min);
       el.nozSlider.max = String(info.noz.max);
     }

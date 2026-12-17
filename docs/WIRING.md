@@ -87,7 +87,7 @@ Uno D6 ───────┤ ENB  ← cabut jumper-nya dulu!  │
 | MQ-2 #1 | A3 | pin **AO** modul |
 | MQ-2 #2 | A4 | hanya kalau `GAS_COUNT 2` |
 | Baterai (pembagi tegangan) | A5 | opsional, `HAS_BATTERY_SENSE 1` |
-| Servo nozzle | D11 | sinyal; merah ke 5 V buck, coklat/hitam ke GND |
+| Servo nozzle (opsional, hanya kalau `USE_NOZZLE 1`) | D11 | sinyal; merah ke 5 V buck, coklat/hitam ke GND. Robot tim tanpa servo: D11 kosong |
 | Pompa | D4 | ke pin **IN modul relay**, bukan ke pompa langsung |
 | LED indikator | D13 (LED bawaan) | menyala saat api terdeteksi |
 

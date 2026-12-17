@@ -420,14 +420,14 @@ test('fireguard demo: api -> banner, alarm, pompa otomatis, log; padam -> kembal
     await flame.click();                       // bahaya
     await waitAttr(page, '#flameList .sensor-card', 'data-status', 'danger');
     await page.waitForSelector('#alertStack .alert-banner[data-level="danger"]');
-    assert.match(await text(page, '#alertStack .alert-banner'), /API TERDETEKSI — Sektor Kiri · Pompa otomatis AKTIF memadamkan/);
+    // tanpa servo (robot tim): robot berputar dulu menghadap api, baru menyemprot
+    await waitText(page, '#pumpText', /^AKTIF MEMADAMKAN$/, 4000);
+    await waitText(page, '#alertStack .alert-banner', /API TERDETEKSI — Sektor Kiri · Pompa otomatis AKTIF memadamkan/, 2000);
     assert.equal(await attr(page, '#pumpBox', 'data-status'), 'danger');
-    assert.equal(await text(page, '#pumpText'), 'AKTIF MEMADAMKAN');
     assert.match(await page.title(), /^\(!\)/, 'judul tab berubah saat alarm');
     await waitLog(page, /Api terdeteksi — sektor Kiri/);
     await waitLog(page, /Pompa aktif otomatis/);
-    const ang = await page.locator('#nozAngle').innerText();
-    assert.match(ang, /°$/);
+    assert.equal(await page.locator('#nozRow').isVisible(), false, 'robot tanpa servo: slider nozzle disembunyikan');
 
     await flame.click();                       // kembali aman
     await waitAttr(page, '#flameList .sensor-card', 'data-status', 'ok', 4000);
@@ -461,6 +461,10 @@ test('fireguard demo: sensor gas pemanasan lalu normal, lalu waspada & bahaya', 
 test('fireguard demo: pompa tekan-tahan dan arah nozzle (manual)', async () => {
   await run('fireguard', {}, async ({ page }) => {
     assert.equal(await page.locator('#pumpBtn').isDisabled(), true, 'mode otomatis: tombol pompa nonaktif');
+    assert.equal(await page.locator('#nozRow').isVisible(), false, 'bawaan (tanpa servo): slider nozzle tidak tampil');
+    // Uno dengan servo nozzle (USE_NOZZLE 1) mengirim "noz" di pesan info -> slider muncul
+    await page.evaluate(() => { const s = window.fireguard.link.sim; s.nozzle = true; s.emit(s.info()); });
+    await page.waitForSelector('#nozRow', { state: 'visible' });
     assert.equal(await page.locator('#nozSlider').isDisabled(), true);
     await setManual(page);
     await spySend(page, 'fireguard');

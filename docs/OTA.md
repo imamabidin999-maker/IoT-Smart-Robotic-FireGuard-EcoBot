@@ -133,7 +133,8 @@ Jalankan robot (roda diangkat) dalam mode Manual sambil joystick ditahan, lalu m
 berhenti begitu transfer dimulai (ESP mengirim `STOP` ke Uno). Selama transfer, perintah gerak dari dashboard
 ditolak. Setelah ESP restart, ia mengirim `STOP` lagi, jadi robot tidak mungkin melanjutkan gerak lama.
 
-Safe state robot ini: **semua motor berhenti, pompa mati, nozzle kembali ke tengah, mode Manual.** Uno
+Safe state robot ini: **semua motor berhenti, pompa mati, mode Manual** (kalau memakai servo, nozzle juga kembali
+ke tengah). Uno
 sendiri juga menyala dalam mode Manual, jadi kalau Uno ikut restart pun robot tetap diam.
 
 ---

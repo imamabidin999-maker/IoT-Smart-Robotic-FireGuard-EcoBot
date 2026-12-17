@@ -20,7 +20,7 @@ dengan data sungguhan.
 
 1. **Wiring dan daya.** Ikuti [docs/WIRING.md](docs/WIRING.md). Panduan rakit urut langkah demi langkah: [docs/RAKIT-FIREGUARD.md](docs/RAKIT-FIREGUARD.md) dan [docs/RAKIT-ECOBOT.md](docs/RAKIT-ECOBOT.md). Bagian daya paling penting (robot tim memakai 4 baterai 18650 seri lewat buck 5,0 V, dan ESP32/servo tidak boleh dari pin 5 V Uno).
 2. **Upload sketch ke Arduino Uno**: `firmware/fireguard_uno/` atau `firmware/ecobot_uno/`.
-   Lepas kabel D0/D1 ke ESP saat upload. Sesuaikan bagian KONFIGURASI di atas sketch (jumlah sensor, arah motor, sudut servo).
+   Lepas kabel D0/D1 ke ESP saat upload. Sesuaikan bagian KONFIGURASI di atas sketch (jumlah sensor, arah motor, pakai servo nozzle atau tidak).
    Di modul L298N, **cabut jumper ENA dan ENB** dulu (lihat `docs/WIRING.md` bagian 2).
    Belum yakin kabel motornya benar? Upload dulu `firmware/tes_motor/`: roda diputar sendiri dengan urutan tetap,
    tanpa perlu mengetik perintah. Sketch robot juga bisa diuji langsung dari Serial Monitor (57600); Uno menjawab
@@ -96,7 +96,7 @@ Yang saya tambah atau perbaiki:
   mengabaikan sensor itu di mode otomatis; EcoBot berhenti kalau yang lepas sensor depan, supaya tidak berjalan buta.
 - **EcoBot**: sapu nyala/mati (kecepatan bisa diatur kalau memakai transistor/MOSFET), sapu bisa diangkat/diturunkan, mode otomatis
   menyapu sambil menghindari rintangan, kapasitas wadah dari sensor, lama menyapu, pengaman tabrakan di mode manual.
-- **FireGuard**: arah nozzle bisa diatur manual, jumlah sensor api/gas mengikuti firmware, pemanasan MQ-2 ditampilkan, pompa dibatasi lama nyalanya.
+- **FireGuard**: nozzle tanpa servo (robot berputar menghadap api sebelum menyemprot) atau dengan servo (arah bisa diatur manual, slider muncul sendiri), jumlah sensor api/gas mengikuti firmware, pemanasan MQ-2 ditampilkan, pompa dibatasi lama nyalanya.
 - Tampilan **3 kolom / 2 kolom / 1 kolom** (desktop, tablet, HP). Di desktop, kolom tengah berisi grafik dan log aktivitas.
 
 ## Asumsi yang saya pakai
@@ -125,7 +125,7 @@ Yang sudah dijalankan otomatis:
 
 - **Firmware Uno** dikompilasi dengan `avr-g++` untuk ATmega328P: nol peringatan dari sketch. Memori terpakai sekitar 11–14 KB flash
   dan 0,5–0,6 KB RAM (Uno punya 32 KB dan 2 KB).
-- **Logika firmware** diuji di komputer (`tests/firmware-host`): sketch asli dijalankan dengan sensor palsu, dan 40 skenario diperiksa
+- **Logika firmware** diuji di komputer (`tests/firmware-host`): sketch asli dijalankan dengan sensor palsu, dan 42 skenario diperiksa
   (JSON valid di tiap baris, siaga → belok → semprot → jeda, batas 15 detik pompa, dead-man, soft-start sapu, servo pengangkat,
   menghindar ke sisi yang lega, wadah penuh, pengaman tabrakan, input sampah, perintah `CFG`, kabel sensor lepas (sensor api, gas,
   dan ultrasonik yang kabel Echo-nya lepas atau tidak menjawab), baterai 4 sel seri, relay aktif-LOW, perintah dari

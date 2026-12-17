@@ -19,7 +19,9 @@ dengan api sungguhan, jadi tiap bagian harus sudah pasti jalan sebelum digabung.
 - 1 sensor gas MQ-2 (boleh 2)
 - Arduino Uno
 - ESP32 DevKit yang ditancapkan ke papan ekstensinya (ESP extension)
-- 1 mini servo (SG90 / MG90S), untuk mengarahkan nozzle
+- Servo nozzle **tidak wajib**. Robot tim tidak memakai servo: nozzle dipasang mati menghadap depan, dan robot
+  memutar badannya sendiri sampai api tepat di depan sebelum menyemprot (`USE_NOZZLE 0`, bawaan firmware).
+  Kalau mau memakai servo (SG90 / MG90S), lihat langkah 6.
 
 **Yang perlu ditambah**
 
@@ -55,7 +57,7 @@ Lihat robot dari atas:
 ```
                           DEPAN
      [Api Kiri]        [Api Depan]        [Api Kanan]
-          \          nozzle + servo         /
+          \     nozzle (menghadap depan)     /
            \                             /
       ┌───────────────────────────────────────┐
       │(roda)                           (roda)│
@@ -74,9 +76,11 @@ Lihat robot dari atas:
 2. **Pisahkan air dan elektronik.** Tangki air dan baterai di dek bawah, elektronik di dek atas. Kalau
    chassis cuma satu tingkat, tambah pelat akrilik/PCB bekas di atas spacer sebagai dek kedua. Ikat tangki
    dengan kuat, karena air yang bergoyang bisa membuat robot oleng saat berbelok.
-3. **Buat nozzle.** Masukkan pompa ke tangki, sambungkan selang, lalu ujung selang dijepit/dilem ke lengan
-   servo. Ujung selang yang dipersempit (pakai sedotan kaku atau ujung pulpen bekas) membuat semprotan lebih
-   jauh. Servo dipasang di depan tengah. **Lengan servo (horn) jangan dipasang dulu**, nanti di langkah 6.
+3. **Buat nozzle.** Masukkan pompa ke tangki, sambungkan selang, lalu ujung selang diikat/dilem mati di depan
+   tengah, **menghadap lurus ke depan** (sejajar arah maju robot). Ujung selang yang dipersempit (pakai sedotan
+   kaku atau ujung pulpen bekas) membuat semprotan lebih jauh. Karena nozzle tidak bisa menoleh, robot yang
+   berputar menghadap api. Memakai servo? Ujung selang dijepit ke lengan servo, dan lengan (horn) jangan dipasang
+   dulu, nanti di langkah 6.
 4. **Pasang tiga sensor api** setinggi ±5–10 cm dari lantai (kira-kira setinggi api lilin):
    - **Depan** di tengah, menghadap lurus ke depan. Boleh sedikit di bawah atau di samping nozzle, asal tidak
      terhalang.
@@ -174,7 +178,7 @@ Baterai 2S (−) ────────────┴── GND semua modul (
    - Arduino IDE → Serial Monitor, baud **57600**. Pilihan akhir baris apa saja boleh, huruf kecil juga boleh.
      Kalau yang muncul huruf acak, baud-nya belum 57600.
    - Begitu terbuka, muncul beberapa baris yang diawali `#`, misalnya
-     `# FireGuard 1.4.0 siap (2 sensor api, 2 MQ-2), mode MANUAL: robot diam.` (jumlahnya mengikuti
+     `# FireGuard 1.5.0 siap (2 sensor api, 2 MQ-2, tanpa servo), mode MANUAL: robot diam.` (jumlahnya mengikuti
      `FLAME_COUNT` dan `GAS_COUNT`). Baris `#` adalah pesan untuk Anda. Setelah itu baris JSON muncul 4× per
      detik, itu juga normal.
    - FireGuard selalu menyala dalam mode **Manual**: robot diam sampai diperintah, jadi tidak ada yang bergerak
@@ -259,7 +263,15 @@ mode otomatis hanya sensor api.
 
 ---
 
-## 6. Servo nozzle
+## 6. Servo nozzle (opsional, robot tim tidak memakai)
+
+**Tanpa servo (bawaan, `#define USE_NOZZLE 0` di `fireguard_uno.ino`):** lewati langkah ini, D11 dibiarkan
+kosong. Di mode Otomatis robot berputar di tempat sampai api terlihat sama kuat di sensor kiri dan kanan
+(artinya api tepat di depan nozzle), baru pompa dinyalakan. Selama menyemprot, kalau api bergeser ke samping,
+badan robot diputar lagi ke arahnya sambil tetap menyemprot. Batas 15 detik pompa tetap berlaku. Di dashboard,
+slider **Arah nozzle** otomatis tidak ditampilkan. Di mode Manual, arahkan semprotan dengan memutar robot (A/D).
+
+**Dengan servo:** ubah jadi `#define USE_NOZZLE 1`, upload ulang Uno, lalu:
 
 1. Servo: kabel **oranye/kuning (sinyal) → D11 Uno**, **merah → 5 V dari buck**, **coklat/hitam → pin G papan
    ekstensi**. Belum ada buck? Merah boleh ke pin V papan ekstensi, asal papan diberi daya dari baterai lewat
@@ -452,13 +464,17 @@ dekat robot ke api sebelum menyemprot.
 
 Dengan roda **masih diangkat** dan ujung selang ke ember:
 
-1. Mode **Manual**. Gerakkan joystick / WASD: arah roda sesuai. Geser slider **Arah nozzle**. Tahan tombol pompa.
+1. Mode **Manual**. Gerakkan joystick / WASD: arah roda sesuai. Tahan tombol pompa. (Dengan servo: geser juga
+   slider **Arah nozzle**.)
 2. Tekan **STOP** (atau Spasi): roda dan pompa berhenti.
 3. Mode **Otomatis**, tanpa api: status **Siaga**, roda diam.
 4. Nyalakan lilin agak ke kiri, ±1 m: roda kiri mundur dan roda kanan maju, artinya robot ingin berbelok ke
    kiri (**Mengarah ke api**). Karena roda diangkat, robotnya tidak benar-benar berbelok, jadi geser lilin ke
    tengah: sekarang kedua sisi maju (**Mendekati api**).
-5. Dekatkan lilin sampai jarak semprot: roda berhenti, pompa menyala, nozzle mengayun (**Memadamkan api**).
+5. Dekatkan lilin sampai jarak semprot, lurus di depan: roda berhenti dan pompa menyala (**Memadamkan api**).
+   Geser lilin ke satu sisi: robot berputar ke arah lilin sambil tetap menyemprot. Lilin yang hanya terlihat
+   satu sensor (di samping): robot berputar dulu, pompa baru menyala setelah lilin di depan. (Dengan servo:
+   robot langsung berhenti dan nozzle mengayun kiri-kanan.)
 6. Tiup lilinnya: ±2,5 detik kemudian pompa mati (**Jeda pompa**), lalu kembali **Siaga**.
 
 Lalu di lantai:

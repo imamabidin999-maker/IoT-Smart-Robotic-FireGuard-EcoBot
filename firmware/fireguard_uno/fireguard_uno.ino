@@ -4,7 +4,7 @@
   Tugas Uno di robot ini:
     - baca sensor api (IR flame) dan gas (MQ-2)
     - gerakkan motor lewat L298N (manual dari dashboard, atau otomatis)
-    - nyalakan pompa air dan arahkan servo nozzle
+    - nyalakan pompa air (dan arahkan servo nozzle, kalau USE_NOZZLE 1)
     - kirim telemetri JSON ke ESP (lewat Serial 57600) dan terima perintah teks
 
   Format pesan lengkap ada di docs/PROTOKOL.md.
@@ -13,15 +13,14 @@
   dipakai USB. Saat upload sketch, LEPAS kabel TX/RX ke ESP dulu, pasang lagi setelah selesai.
 
   Semua yang mungkin perlu Anda ubah ada di bagian KONFIGURASI paling atas. Nilai bawaannya
-  sudah cocok dengan robot tim: 2 sensor api, 2 MQ-2, relay aktif-LOW, 4 baterai seri lewat buck.
+  sudah cocok dengan robot tim: 2 sensor api, 2 MQ-2, relay aktif-LOW, 4 baterai seri lewat buck,
+  tanpa servo (nozzle dipasang mati menghadap ke depan).
 */
-
-#include <Servo.h>
 
 // ==================================================================
 //  KONFIGURASI
 // ==================================================================
-#define FW_VERSION      "1.4.0"
+#define FW_VERSION      "1.5.0"
 #define SERIAL_BAUD     57600
 
 // ---- jumlah sensor yang terpasang ----
@@ -51,7 +50,13 @@ static const uint8_t GAS_PINS[2]   = { A3, A4 };
 #define INVERT_LEFT     0      // ganti 1 kalau roda kiri berputar terbalik
 #define INVERT_RIGHT    0      // ganti 1 kalau roda kanan berputar terbalik
 
-#define PIN_NOZZLE      11     // servo nozzle
+// ---- nozzle ----
+// 0 = tanpa servo (robot tim): selang/nozzle dipasang mati menghadap lurus ke depan. Di mode Otomatis
+//     robot memutar badannya sampai api tepat di depan, baru menyemprot, dan terus membetulkan arah
+//     selama menyemprot. Slider "Arah nozzle" di dashboard otomatis disembunyikan.
+// 1 = ada servo nozzle di D11: robot berhenti lalu nozzle diayun kiri-kanan saat menyemprot.
+#define USE_NOZZLE      0
+#define PIN_NOZZLE      11     // sinyal servo nozzle (hanya kalau USE_NOZZLE 1)
 #define PIN_PUMP        4      // ke IN modul relay / basis TIP120 lewat 1 kΩ / SIG modul MOSFET (BUKAN langsung ke pompa)
 #define PUMP_ACTIVE_HIGH 0     // 0 = relay aktif-LOW (relay SONGLE 1 kanal). Modul MOSFET/relay aktif-HIGH -> 1
 
@@ -88,7 +93,7 @@ static const uint8_t GAS_PINS[2]   = { A3, A4 };
 #define SENSOR_CHECK    1
 #define SENSOR_FLOAT_DIFF 500     // selisih bacaan LOW/HIGH yang dianggap "mengambang"
 
-// ---- nozzle & pompa ----
+// ---- sudut servo nozzle (hanya kalau USE_NOZZLE 1) & pompa ----
 #define NOZ_MIN         40
 #define NOZ_MAX         140
 #define NOZ_HOME        90
@@ -141,6 +146,10 @@ static const uint8_t GAS_PINS[2]   = { A3, A4 };
   #error "Pembagi tegangan baterai terlalu kecil untuk BAT_CELLS ini: A5 bisa lebih dari 5 V. Lihat komentar BAT_DIVIDER_X100"
 #endif
 
+#if USE_NOZZLE
+  #include <Servo.h>
+#endif
+
 // ==================================================================
 //  State
 // ==================================================================
@@ -185,7 +194,9 @@ static bool  manualPump = false;
 static unsigned long lastPumpCmd = 0;
 static unsigned long sprayStart = 0;
 
+#if USE_NOZZLE
 static Servo nozzle;
+#endif
 static int   nozCur = NOZ_HOME;
 static int   nozTarget = NOZ_HOME;
 static int   nozManual = NOZ_HOME;
@@ -210,6 +221,13 @@ static unsigned long lastRxMs = 0;
 // (diawali '{'), jadi pesan ini tidak pernah sampai ke dashboard.
 #define STR_(x) #x
 #define XSTR(x) STR_(x)
+#if USE_NOZZLE
+  #define NOZ_HELP "#   PUMP 1 / PUMP 0, NOZ " XSTR(NOZ_MIN) ".." XSTR(NOZ_MAX) ",\n"
+  #define NOZ_DESC "servo nozzle"
+#else
+  #define NOZ_HELP "#   PUMP 1 / PUMP 0,\n"
+  #define NOZ_DESC "tanpa servo"
+#endif
 enum Hint : uint8_t { H_NONE, H_AUTO, H_UNKNOWN, H_FMT_MODE, H_FMT_DRV, H_FMT_SPD, H_FMT_PUMP, H_FMT_NOZ, H_FMT_CFG };
 static uint8_t lastHint = H_NONE;
 static unsigned long lastHintMs = 0;
@@ -244,7 +262,7 @@ static void hintDrive() {
 static void printHelp() {
   Serial.print(F("# Perintah: GET, INFO, MODE A (otomatis), MODE M (manual), STOP,\n"
                  "#   DRV x y (x belok, y maju, -100..100), SPD 0..255 (batas kecepatan),\n"
-                 "#   PUMP 1 / PUMP 0, NOZ " XSTR(NOZ_MIN) ".." XSTR(NOZ_MAX) ",\n"
+                 NOZ_HELP
                  "#   CFG F waspada bahaya (ambang api), CFG G waspada bahaya (gas), CFG A putar maju (PWM otomatis).\n"
                  "#   Huruf kecil juga boleh.\n"));
 }
@@ -304,11 +322,15 @@ static void pumpSet(bool on) {
 }
 
 static void nozzleUpdate(unsigned long now) {
+#if USE_NOZZLE
   if (now - lastNozStep < 15) return;
   lastNozStep = now;
   if (nozCur < nozTarget)      nozCur = min(nozCur + 3, nozTarget);
   else if (nozCur > nozTarget) nozCur = max(nozCur - 3, nozTarget);
   nozzle.write(nozCur);
+#else
+  (void)now;
+#endif
 }
 
 // ==================================================================
@@ -431,7 +453,8 @@ static void autoStep(unsigned long now) {
 
     case ST_TURN: {
       int8_t dir = steerDir();
-      if (anyFire) { motorStop(); enterState(ST_SPRAY, now); sprayStart = now; }
+      // tanpa servo, nozzle hanya bisa menyemprot lurus: putar dulu sampai api tepat di depan
+      if (anyFire && (USE_NOZZLE || dir == 0)) { motorStop(); enterState(ST_SPRAY, now); sprayStart = now; }
       else if (!anyWarn && calmSince && now - calmSince > 2000) { motorStop(); enterState(ST_IDLE, now); }
       else if (dir == 0) enterState(ST_APPROACH, now);
       else motorSet(dir * autoTurnPwm, -dir * autoTurnPwm);   // putar di tempat
@@ -439,20 +462,31 @@ static void autoStep(unsigned long now) {
     }
 
     case ST_APPROACH: {
-      if (anyFire) { motorStop(); enterState(ST_SPRAY, now); sprayStart = now; }
+      int8_t dir = steerDir();
+      if (anyFire && (USE_NOZZLE || dir == 0)) { motorStop(); enterState(ST_SPRAY, now); sprayStart = now; }
       else if (!anyWarn && calmSince && now - calmSince > 2000) { motorStop(); enterState(ST_IDLE, now); }
-      else if (steerDir() != 0) enterState(ST_TURN, now);
+      else if (dir != 0) enterState(ST_TURN, now);
       else motorSet(autoFwdPwm, autoFwdPwm);
       break;
     }
 
-    case ST_SPRAY:
-      motorStop();
+    case ST_SPRAY: {
       pumpSet(true);
+#if USE_NOZZLE
+      motorStop();
       nozTarget = NOZ_HOME + (int)(((now / 400) % 2 == 0) ? NOZ_SWEEP : -NOZ_SWEEP);   // ayun kiri-kanan
+#else
+      // nozzle mati menghadap depan: kalau api bergeser ke samping, badan robot yang diputar
+      // (pompa tetap menyala, batas PUMP_MAX_ON_MS tetap dihitung dari awal menyemprot)
+      int8_t dir = steerDir();
+      if (dir) motorSet(dir * autoTurnPwm, -dir * autoTurnPwm);
+      else     motorStop();
+#endif
       if (calmSince && now - calmSince > 2500) { pumpSet(false); enterState(ST_REST, now); }
       else if (now - sprayStart > PUMP_MAX_ON_MS) { pumpSet(false); enterState(ST_REST, now); }
+      if (state != ST_SPRAY) motorStop();
       break;
+    }
 
     case ST_REST:
       motorStop(); pumpSet(false); nozTarget = NOZ_HOME;
@@ -523,10 +557,14 @@ static void sendInfo() {
   Serial.print(flameWarn);    Serial.print(F(",\"fd\":"));
   Serial.print(flameDanger);  Serial.print(F(",\"gw\":"));
   Serial.print(gasWarn);      Serial.print(F(",\"gd\":"));
-  Serial.print(gasDanger);    Serial.print(F("},\"noz\":{\"min\":"));
+  Serial.print(gasDanger);    Serial.print(F("}"));
+#if USE_NOZZLE
+  Serial.print(F(",\"noz\":{\"min\":"));
   Serial.print(NOZ_MIN);      Serial.print(F(",\"max\":"));
   Serial.print(NOZ_MAX);      Serial.print(F(",\"home\":"));
-  Serial.print(NOZ_HOME);     Serial.print(F("},\"spd\":{\"turn\":"));
+  Serial.print(NOZ_HOME);     Serial.print(F("}"));
+#endif
+  Serial.print(F(",\"spd\":{\"turn\":"));
   Serial.print(autoTurnPwm);  Serial.print(F(",\"fwd\":"));
   Serial.print(autoFwdPwm);   Serial.print(F("},\"cfg\":1,\"pump\":1}\n"));
 }
@@ -545,7 +583,9 @@ static void sendTelemetry(unsigned long now) {
 #endif
   Serial.print(F(",\"gw\":"));               Serial.print(now < GAS_WARMUP_MS ? 1 : 0);
   Serial.print(F(",\"p\":"));                Serial.print(pumpOn ? 1 : 0);
+#if USE_NOZZLE
   Serial.print(F(",\"na\":"));               Serial.print(nozCur);
+#endif
   Serial.print(F(",\"sp\":"));               Serial.print(lastSpeed);
   Serial.print(F(",\"cap\":"));              Serial.print(speedCap);
 #if HAS_BATTERY_SENSE
@@ -636,6 +676,11 @@ static void handleLine(char* line, unsigned long now) {
     return;
   }
   if (!strcmp(cmd, "NOZ")) {
+#if !USE_NOZZLE
+    if (hintOk(H_FMT_NOZ, now))
+      Serial.print(F("# Robot ini tanpa servo nozzle (USE_NOZZLE 0). Arahkan semprotan dengan memutar robot (DRV).\n"));
+    return;
+#endif
     if (!a1) { hintFormat(H_FMT_NOZ, F("NOZ " XSTR(NOZ_MIN) ".." XSTR(NOZ_MAX) ". Contoh: NOZ " XSTR(NOZ_HOME)), now); return; }
     if (!manual) { hintAutoMode(now); return; }
     nozManual = clampi(atol(a1), NOZ_MIN, NOZ_MAX);
@@ -679,8 +724,10 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   motorStop();
 
+#if USE_NOZZLE
   nozzle.attach(PIN_NOZZLE);
   nozzle.write(NOZ_HOME);
+#endif
 
   Serial.begin(SERIAL_BAUD);
 
@@ -688,7 +735,7 @@ void setup() {
   readSensors(now);
   setMode(BOOT_MODE_AUTO ? MODE_AUTO : MODE_MANUAL, now);
   sendInfo();
-  Serial.print(F("# FireGuard " FW_VERSION " siap (" XSTR(FLAME_COUNT) " sensor api, " XSTR(GAS_COUNT) " MQ-2), "));
+  Serial.print(F("# FireGuard " FW_VERSION " siap (" XSTR(FLAME_COUNT) " sensor api, " XSTR(GAS_COUNT) " MQ-2, " NOZ_DESC "), "));
 #if BOOT_MODE_AUTO
   Serial.print(F("mode OTOMATIS: diam sampai sensor api melihat api.\n"
                  "# Uji dari Serial Monitor: ketik MODE M, lalu DRV 0 60 (maju) atau DRV 60 0 (putar kanan).\n"

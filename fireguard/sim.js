@@ -53,16 +53,20 @@
       this.noz = NOZ.home;
       this.nozTarget = NOZ.home;
       this.nozManual = NOZ.home;
+      // false = seperti robot tim (USE_NOZZLE 0): tanpa servo, robot diputar dulu sampai api di depan
+      this.nozzle = false;
     }
 
     info() {
-      return {
+      const i = {
         t: 'info', robot: 'fireguard', fw: this.fw,
         flame: this.labels, flamePins: ['A0', 'A1'],
         gas: this.gasLabels, gasPins: ['A3'],
         th: { fw: TH.fw, fd: TH.fd, gw: TH.gw, gd: TH.gd },
-        noz: NOZ, pump: 1,
+        pump: 1,
       };
+      if (this.nozzle) i.noz = NOZ;
+      return i;
     }
 
     get pumpOn() { return this.pumpAuto || this.manualPump; }
@@ -78,7 +82,7 @@
       t.fe = this.fe.slice();
       t.ge = this.ge.slice();
       t.p = this.pumpOn ? 1 : 0;
-      t.na = Math.round(this.noz);
+      if (this.nozzle) t.na = Math.round(this.noz);
       return t;
     }
 
@@ -104,7 +108,7 @@
         return true;
       }
       if (cmd === 'NOZ') {
-        if (this.mode !== 'M') return true;
+        if (this.mode !== 'M' || !this.nozzle) return true;
         const v = Number(a[0]);
         if (isFinite(v)) this.nozManual = clamp(Math.round(v), NOZ.min, NOZ.max);
         return true;
@@ -171,7 +175,8 @@
           break;
         case 'turn':
           this.sp = 150;
-          if (anyFire) this._go('spray');
+          // tanpa servo: semprot setelah badan robot menghadap api (di demo: setelah ±0,8 detik berputar)
+          if (anyFire && (this.nozzle || this.stT > 0.8)) this._go('spray');
           else if (this.stT > 0.8) this._go('approach');
           else if (this.calmT > 2) this._go('idle');
           break;
@@ -184,7 +189,7 @@
           this.sp = 0;
           this.pumpAuto = true;
           this.pumpOnT += dt;
-          this.nozTarget = NOZ.home + 25 * Math.sin(this.stT * 3);
+          if (this.nozzle) this.nozTarget = NOZ.home + 25 * Math.sin(this.stT * 3);
           if (this.calmT > 2.5) { this.pumpAuto = false; this.pumpOnT = 0; this._go('rest'); }
           else if (this.pumpOnT > PUMP_MAX_ON_S) { this.pumpAuto = false; this.pumpOnT = 0; this._go('rest'); }
           break;

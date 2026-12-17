@@ -37,7 +37,7 @@ Prinsipnya sengaja dibuat sederhana:
 | `OTA STATUS` | Minta status OTA terakhir | |
 | **FireGuard** | | |
 | `PUMP 1` / `PUMP 0` | Pompa manual | `PUMP 1` juga harus diulang < 600 ms sekali, kalau tidak pompa mati sendiri |
-| `NOZ <sudut>` | Arah nozzle manual | Dibatasi `NOZ_MIN..NOZ_MAX` di firmware |
+| `NOZ <sudut>` | Arah nozzle manual | Hanya kalau `USE_NOZZLE 1`. Dibatasi `NOZ_MIN..NOZ_MAX` di firmware |
 | `CFG F <waspada> <bahaya>` | Ganti ambang sensor api (1..1023, waspada > bahaya) | Berlaku sampai Uno restart. Uno membalas `info` berisi nilai baru. Nilai yang salah ditolak tanpa mengubah apa pun |
 | `CFG G <waspada> <bahaya>` | Ganti ambang sensor gas (1..1023, waspada < bahaya) | idem |
 | `CFG A <putar> <maju>` | Ganti PWM mode otomatis (0..255) | idem |
@@ -67,7 +67,7 @@ Semua pesan punya field `t` (jenis).
 FireGuard:
 
 ```json
-{"t":"info","robot":"fireguard","fw":"1.4.0",
+{"t":"info","robot":"fireguard","fw":"1.5.0",
  "flame":["Kiri","Kanan"],"flamePins":["A0","A1"],
  "gas":["MQ-2 #1","MQ-2 #2"],"gasPins":["A3","A4"],
  "th":{"fw":700,"fd":400,"gw":350,"gd":550},
@@ -76,7 +76,8 @@ FireGuard:
 ```
 
 `th` dan `spd` adalah nilai yang sedang dipakai (bisa berubah lewat `CFG`). `cfg: 1` berarti Uno menerima
-perintah `CFG` (firmware FireGuard 1.4.0 ke atas).
+perintah `CFG` (firmware FireGuard 1.4.0 ke atas). `noz` hanya dikirim Uno yang memakai servo nozzle (`USE_NOZZLE 1`); tanpa `noz`, dashboard
+menyembunyikan slider nozzle.
 
 Jumlah elemen `flame` dan `gas` menentukan berapa kartu sensor yang muncul di dashboard.
 Jadi mengganti `FLAME_COUNT` di firmware sudah cukup, dashboard tidak perlu diubah.
@@ -122,7 +123,7 @@ Field yang sama di kedua robot:
 | `fe` | 1 = kabel AO sensor api itu tidak tersambung (pin mengambang). Sensor itu diabaikan di mode otomatis (`fs` dipaksa 0) |
 | `ge` | sama untuk sensor gas (`gl` dipaksa 0) |
 | `p` | 1 kalau pompa benar-benar menyala |
-| `na` | sudut servo nozzle sekarang |
+| `na` | sudut servo nozzle sekarang (hanya kalau `USE_NOZZLE 1`) |
 
 `st`: `idle` siaga · `turn` mengarah ke api · `approach` mendekati api · `spray` menyemprot · `rest` jeda pompa · `manual`
 

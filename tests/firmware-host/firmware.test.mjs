@@ -115,6 +115,7 @@ before(() => {
     ['#define GAS_COUNT       2 ', '#define GAS_COUNT       1 '],
     ['#define PUMP_ACTIVE_HIGH 0', '#define PUMP_ACTIVE_HIGH 1'],
     ['#define BAT_CELLS       4', '#define BAT_CELLS       2'],
+    ['#define USE_NOZZLE      0', '#define USE_NOZZLE      1'],
   ]);
   // rancangan awal di panduan: sapu lewat transistor/MOSFET (PWM), baterai 2 sel seri
   binEB = variant('ecobot_ref', 'firmware/ecobot_uno/ecobot_uno.ino', [
@@ -126,6 +127,7 @@ before(() => {
     ['#define BOOT_MODE_AUTO  0', '#define BOOT_MODE_AUTO  1'],
     ['#define BAT_CELLS       4', '#define BAT_CELLS       2'],
     ['#define HAS_BATTERY_SENSE 0', '#define HAS_BATTERY_SENSE 1'],
+    ['#define USE_NOZZLE      0', '#define USE_NOZZLE      1'],
   ]);
   // sketch bawaan = robot tim: 2 sensor api, 2 MQ-2, relay aktif-LOW, baterai 4 sel seri lewat buck
   binFG4 = compile('fireguard', path.join(root, 'firmware/fireguard_uno/fireguard_uno.ino'));
@@ -160,7 +162,7 @@ test('FireGuard: pesan info & telemetri adalah JSON valid dengan isi yang benar'
   await fgBoot(h);
   const info = h.infos[0];
   assert.equal(info.robot, 'fireguard');
-  assert.equal(info.fw, '1.4.0');
+  assert.equal(info.fw, '1.5.0');
   assert.deepEqual(info.flame, ['Kiri', 'Depan', 'Kanan']);
   assert.deepEqual(info.flamePins, ['A0', 'A1', 'A2']);
   assert.deepEqual(info.gas, ['MQ-2']);
@@ -278,7 +280,7 @@ test('FireGuard varian 2 sensor api + 2 MQ-2 + baterai: info menyesuaikan, A1 me
   assert.equal(h.tel().fl.length, 2);
   assert.equal(h.tel().gs.length, 2);
   assert.ok('bat' in h.tel());
-  assert.ok(h.notes.some((l) => /\(2 sensor api, 2 MQ-2\)/.test(l)), h.notes.join('\n'));
+  assert.ok(h.notes.some((l) => /\(2 sensor api, 2 MQ-2, servo nozzle\)/.test(l)), h.notes.join('\n'));
   h.analog(FG.FL[1], 550);
   await h.t(1500);
   assert.equal(h.tel().st, 'turn');
@@ -290,11 +292,13 @@ test('FireGuard bawaan (robot tim): 2 sensor api, 2 MQ-2, 4 sel seri, relay akti
   await fgBoot(h);
   assert.deepEqual(h.infos[0].flame, ['Kiri', 'Kanan']);
   assert.deepEqual(h.infos[0].gas, ['MQ-2 #1', 'MQ-2 #2']);
-  assert.ok(h.notes.some((l) => /\(2 sensor api, 2 MQ-2\), mode MANUAL/.test(l)), h.notes.join('\n'));
+  assert.ok(h.notes.some((l) => /\(2 sensor api, 2 MQ-2, tanpa servo\), mode MANUAL/.test(l)), h.notes.join('\n'));
   assert.equal(h.tel().m, 'M', 'menyala dalam mode manual: robot diam sampai diperintah');
   assert.equal(h.tel().st, 'manual');
   assert.deepEqual(await fgMotors(h), { l: 0, r: 0 });
   assert.equal(await h.q('QP', FG.PUMP), 1, 'relay aktif-LOW: pompa mati = pin HIGH sejak boot');
+  assert.equal(h.infos[0].noz, undefined, 'tanpa servo: info tidak memuat noz, dashboard menyembunyikan slider nozzle');
+  assert.equal(h.tel().na, undefined);
 
   await h.send('MODE M');
   await h.send('SPD 255');
@@ -313,6 +317,64 @@ test('FireGuard bawaan (robot tim): 2 sensor api, 2 MQ-2, 4 sel seri, relay akti
   await h.t(1500);
   assert.equal(h.tel().st, 'turn');
   assert.deepEqual(await fgMotors(h), { l: 75, r: -75 }, 'AUTO_TURN_PWM 150 dibagi dua');
+});
+
+test('FireGuard tanpa servo (robot tim): robot berputar sampai api di depan baru menyemprot, dan membetulkan arah saat menyemprot', async () => {
+  const h = mk(binFG4);
+  await fgBoot(h);
+  await h.send('MODE A'); await h.t(50);
+
+  h.analog(FG.FL[1], 300);                       // api besar, tapi hanya terlihat sensor Kanan (di samping)
+  await h.t(1200);
+  assert.equal(h.tel().st, 'turn', 'api di samping: belum menyemprot, robot diputar dulu');
+  assert.equal(h.tel().p, 0);
+  assert.equal(await h.q('QP', FG.PUMP), 1, 'pompa tetap mati (relay aktif-LOW: pin HIGH)');
+  assert.deepEqual(await fgMotors(h), { l: 75, r: -75 }, 'berputar ke kanan di tempat');
+
+  h.analog(FG.FL[0], 300);                       // setelah berputar, api terlihat sama kuat di kiri & kanan
+  await h.t(400);
+  assert.equal(h.tel().st, 'spray');
+  assert.equal(await h.q('QP', FG.PUMP), 0, 'api tepat di depan: pompa menyala');
+  assert.deepEqual(await fgMotors(h), { l: 0, r: 0 }, 'diam saat api lurus di depan');
+
+  h.analog(FG.FL[0], 600); h.analog(FG.FL[1], 200);   // api bergeser ke kanan saat menyemprot
+  await h.t(600);
+  assert.equal(h.tel().st, 'spray', 'tetap menyemprot');
+  assert.equal(await h.q('QP', FG.PUMP), 0);
+  assert.deepEqual(await fgMotors(h), { l: 75, r: -75 }, 'badan robot dibetulkan ke kanan');
+
+  h.analog(FG.FL[0], 200);                       // lurus lagi
+  await h.t(400);
+  assert.deepEqual(await fgMotors(h), { l: 0, r: 0 });
+
+  h.analog(FG.FL[0], 950); h.analog(FG.FL[1], 950);   // padam
+  await h.t(2800);
+  assert.equal(h.tel().st, 'rest');
+  assert.equal(await h.q('QP', FG.PUMP), 1, 'pompa mati setelah api padam');
+  assert.deepEqual(await fgMotors(h), { l: 0, r: 0 });
+
+  await h.send('MODE M');
+  await h.send('NOZ 120'); await h.t(50);
+  assert.ok(h.notes.some((l) => /tanpa servo nozzle \(USE_NOZZLE 0\)/.test(l)), h.notes.join('\n'));
+  await h.send('HELP'); await h.t(50);
+  assert.ok(!h.notes.some((l) => /NOZ 40/.test(l)), 'HELP tidak menawarkan NOZ');
+});
+
+test('FireGuard tanpa servo: batas 15 detik pompa tetap berlaku walaupun robot terus membetulkan arah', async () => {
+  const h = mk(binFG4);
+  await fgBoot(h);
+  await h.send('MODE A'); await h.t(50);
+  h.analog(FG.FL[0], 300); h.analog(FG.FL[1], 300);
+  await h.t(1000);
+  assert.equal(h.tel().st, 'spray');
+  for (let i = 0; i < 14; i++) {                 // api bergeser kiri-kanan terus
+    h.analog(FG.FL[0], i % 2 ? 200 : 600); h.analog(FG.FL[1], i % 2 ? 600 : 200);
+    await h.t(1000);
+  }
+  await h.t(1500);
+  assert.equal(h.tel().st, 'rest', 'berhenti setelah PUMP_MAX_ON_MS');
+  assert.equal(await h.q('QP', FG.PUMP), 1, 'pompa mati');
+  assert.deepEqual(await fgMotors(h), { l: 0, r: 0 }, 'roda berhenti saat jeda');
 });
 
 test('FireGuard: kabel AO sensor yang lepas dideteksi, diabaikan di mode otomatis, dan dilaporkan (fe/ge)', async () => {
@@ -851,7 +913,7 @@ const notesSince = (h, n) => h.notes.slice(n);
 test('Serial Monitor: pesan pembuka menyebut versi & mode, baris lain tetap JSON', async () => {
   const fg = mk(binFG);
   await fgBoot(fg);
-  assert.ok(fg.notes.some((l) => /^# FireGuard 1\.4\.0 siap \(3 sensor api, 1 MQ-2\), mode OTOMATIS/.test(l)), fg.notes.join('\n'));
+  assert.ok(fg.notes.some((l) => /^# FireGuard 1\.5\.0 siap \(3 sensor api, 1 MQ-2, servo nozzle\), mode OTOMATIS/.test(l)), fg.notes.join('\n'));
   assert.ok(fg.notes.some((l) => /Ketik MODE M dulu/.test(l)));
   assert.ok(fg.infos.length >= 1 && fg.tels.length >= 1, 'info & telemetri tetap terkirim');
   const eb = mk(binEB);
