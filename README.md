@@ -64,7 +64,9 @@ ESP32 itu bisa dicabut dari FireGuard dan dipasang di EcoBot (atau sebaliknya) t
 - Kalau Uno belum menjawab dalam 5 detik, ESP memakai nama robot terakhir dulu. Begitu Uno menjawab dengan nama
   lain, ESP menyimpan nama itu lalu restart sendiri sekali (sekitar 1 detik), supaya nama WiFi-nya ikut berganti.
 - Pindahkan ESP dalam keadaan robot mati (baterai ke-4 dicabut). Pin ESP sama di kedua robot (GPIO16/17 ke Uno).
-- Kedua dashboard ikut disimpan di flash, jadi firmware-nya sekitar 33 KB lebih besar (masih muat).
+- Kedua dashboard ikut disimpan di flash, jadi firmware-nya sekitar 34 KB lebih besar. Masih muat, tapi flash
+  jadi hampir penuh (94% dengan paket esp32 3.0.7, 99% dengan paket esp32 terbaru). Kalau suatu saat muncul
+  `Sketch too big`, turunkan paket esp32 ke versi 3.0.7 di Boards Manager.
 - Untuk OTA, nama firmware-nya `auto-bridge` dan manifest-nya `manifest-auto-bridge.json`. Satu kali terbit
   dipakai di dua robot. Firmware `fireguard-bridge`/`ecobot-bridge` ditolak oleh ESP mode auto, supaya tidak
   tertimpa versi yang hanya cocok untuk satu robot.
