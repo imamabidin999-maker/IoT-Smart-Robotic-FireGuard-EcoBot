@@ -217,6 +217,15 @@
     onUp: () => { dash.send('PUMP 0'); setTimeout(() => dash.send('PUMP 0'), 120); },
   });
 
+  // tahan F di keyboard = sama dengan menahan tombol semprot (Spasi tetap STOP darurat)
+  const typingIn = (t) => !!(t && t.tagName && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || (t.closest && t.closest('dialog[open]'))));
+  document.addEventListener('keydown', (e) => {
+    if ((e.key !== 'f' && e.key !== 'F') || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
+    e.preventDefault();
+    if (!e.repeat) pumpHold.press();
+  });
+  document.addEventListener('keyup', (e) => { if (e.key === 'f' || e.key === 'F') pumpHold.release(); });
+
   el.nozSlider.addEventListener('input', () => {
     nozDragging = true;
     setText(el.nozAngle, `${el.nozSlider.value}°`);
@@ -359,7 +368,7 @@
     setText(el.pumpText, pText);
 
     el.pumpBtn.disabled = !manual;
-    setText(el.pumpBtn, manual ? 'Tahan untuk Menyemprotkan Air' : (alive ? 'Nonaktif — Aktifkan Mode Manual' : 'Tidak terhubung'));
+    setText(el.pumpBtn, manual ? 'Tahan untuk Menyemprotkan Air (F)' : (alive ? 'Nonaktif — Aktifkan Mode Manual' : 'Tidak terhubung'));
     if (!manual) pumpHold.release();
 
     // nozzle

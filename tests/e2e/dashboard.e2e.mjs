@@ -492,6 +492,15 @@ test('fireguard demo: pompa tekan-tahan dan arah nozzle (manual)', async () => {
     await page.keyboard.up('Enter');
     await waitText(page, '#pumpText', /STANDBY/, 2000);
 
+    // tahan F di mana saja di halaman = semprot, lepas = berhenti
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.down('f');
+    await waitText(page, '#pumpText', /AKTIF \(MANUAL\)/);
+    await sleep(900);
+    assert.equal(await page.evaluate(() => window.fireguard.link.sim.manualPump), true, 'F ditahan: pompa tetap menyala');
+    await page.keyboard.up('f');
+    await waitText(page, '#pumpText', /STANDBY/, 2000);
+
     await page.locator('#nozSlider').fill('120');
     await sleep(300);
     assert.equal(await page.evaluate(() => window.fireguard.link.sim.nozManual), 120);

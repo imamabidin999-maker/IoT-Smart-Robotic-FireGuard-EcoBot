@@ -233,7 +233,7 @@
     global.addEventListener('blur', release);
     document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
 
-    return { release, isDown: () => down };
+    return { press, release, isDown: () => down };
   }
 
   K.Joystick = Joystick;
