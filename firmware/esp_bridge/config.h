@@ -13,9 +13,16 @@
 // ==================================================================
 //  Robot
 // ==================================================================
+// "fireguard" atau "ecobot": ESP ini khusus untuk satu robot.
+// "auto": satu ESP32 dipakai bergantian di FireGuard dan EcoBot. Saat menyala ESP bertanya ke Uno ini
+//   robot apa, lalu nama WiFi (fireguard-robot / ecobot-robot), nama host, dan dashboard mengikutinya.
+//   Nama firmware-nya "auto-bridge" (manifest Pull OTA: manifest-auto-bridge.json). Hanya ESP32.
 #ifndef ROBOT_NAME
-  #define ROBOT_NAME "fireguard"        // "fireguard" atau "ecobot"
+  #define ROBOT_NAME "fireguard"
 #endif
+// ROBOT_NAME "auto": batas waktu menunggu Uno menjawab saat menyala. Kalau lewat, ESP memakai nama
+// robot terakhir yang tersimpan, lalu restart sendiri begitu Uno menjawab dengan nama lain.
+#define ROBOT_DETECT_MS 5000UL
 
 // NAIKKAN setiap kali membuat firmware baru (MAJOR.MINOR.PATCH), lalu terbitkan dengan nomor yang
 // sama. ESP menolak file yang isinya tidak cocok dengan nomor di manifest.
@@ -24,7 +31,7 @@
 // ==================================================================
 //  WiFi
 // ==================================================================
-// Biarkan "NAMA_WIFI" supaya robot langsung membuat WiFi sendiri: nama "<ROBOT_NAME>-robot"
+// Biarkan "NAMA_WIFI" supaya robot langsung membuat WiFi sendiri: nama "<nama robot>-robot"
 // (mis. fireguard-robot), password AP_PASS, alamat robot 192.168.4.1. Kalau WiFi yang diisi tidak
 // ditemukan, robot juga membuat WiFi sendiri. Untuk Pull OTA, robot HARUS tersambung ke WiFi yang
 // bisa menjangkau server update (WiFi lab, hotspot HP, atau WiFi rumah).
@@ -93,7 +100,7 @@
 // Alamat server tanpa garis miring di akhir. Kosong = Pull OTA mati. Contoh:
 //   "http://192.168.10.23:8000"                     (laptop: python -m http.server 8000)
 //   "https://namaakun.github.io/fireguard-ota"     (GitHub Pages, butuh internet)
-// ESP mengambil <SERVER_BASE>/<GROUP_ID>/manifest-<ROBOT_NAME>-bridge.json
+// ESP mengambil <SERVER_BASE>/<GROUP_ID>/manifest-<ROBOT_NAME>-bridge.json (ROBOT_NAME "auto": manifest-auto-bridge.json)
 #ifndef SERVER_BASE
   #define SERVER_BASE ""
 #endif

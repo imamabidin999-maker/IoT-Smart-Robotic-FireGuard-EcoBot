@@ -367,6 +367,9 @@ Firmware ESP bridge yang sama dipakai di EcoBot, jadi semua langkah di atas berl
   manifest-nya `manifest-ecobot-bridge.json`, dan nama di jaringan `ecobot`. `publish_fw.py` membaca nama itu
   sendiri dari file `.bin`, jadi perintah menerbitkannya sama persis. Update FireGuard tidak akan terpasang di
   EcoBot, begitu juga sebaliknya, karena nama produknya ikut diperiksa.
+- Satu ESP32 dipakai bergantian di dua robot (`ROBOT_NAME "auto"`)? Nama firmware-nya `auto-bridge` dan
+  manifest-nya `manifest-auto-bridge.json`, satu untuk kedua robot. Perintah `publish_fw.py` tetap sama.
+  Health check memeriksa sensor robot tempat ESP sedang terpasang.
 - Syarat robot diam: mode Manual, roda diam, dan **sapu mati** (`Sapu masih berputar. Matikan dulu.`).
 - **Health check** membaca keenam sensor ultrasonik (butuh Uno EcoBot 2.2.0, yang mengirim `ue`). Versi EcoBot
   untuk C3.4: pasang update, lalu cabut kabel Echo sensor Depan sebelum masa percobaan selesai.

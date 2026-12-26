@@ -28,6 +28,8 @@ dengan data sungguhan.
 3. **Upload `firmware/esp_bridge/` ke ESP** (ESP32 atau ESP8266). Pengaturan ada di `config.h`; nama/password WiFi
    ditulis di `secrets.h` (salin dari `secrets.example.h`, tidak ikut ke GitHub). Tanpa diisi, robot membuat WiFi sendiri.
    Untuk EcoBot tulis `#define ROBOT_NAME "ecobot"` di `secrets.h` (bawaannya FireGuard).
+   Cuma punya satu ESP32 untuk dua robot? Tulis `#define ROBOT_NAME "auto"`, lihat bagian
+   [Satu ESP32 untuk dua robot](#satu-esp32-untuk-dua-robot).
    Library yang perlu dipasang lewat Library Manager: *WebSockets* (Markus Sattler), *ArduinoJson* (Benoit Blanchon, v7),
    dan *PubSubClient* kalau mau MQTT.
 4. **Di dashboard**, klik ikon roda gigi → mode **Langsung** → isi alamat robot (mis. `fireguard.local` atau IP-nya) → Simpan.
@@ -48,6 +50,24 @@ tidak tertinggal.
 
 Dashboard bisa dibuka lewat `file://` atau `http://`. Kalau dibuka lewat **https** (mis. GitHub Pages), browser memblokir koneksi
 `ws://` ke robot. Untuk kasus itu pakai mode MQTT, atau jalankan dashboard dari laptop.
+
+### Satu ESP32 untuk dua robot
+
+Kalau ESP32-nya cuma ada satu, isi `secrets.h` dengan `#define ROBOT_NAME "auto"` lalu upload sekali saja.
+ESP32 itu bisa dicabut dari FireGuard dan dipasang di EcoBot (atau sebaliknya) tanpa upload ulang:
+
+- Setiap kali menyala, ESP bertanya ke Uno "ini robot apa?" (perintah `INFO`), lalu nama WiFi-nya
+  (`fireguard-robot` / `ecobot-robot`), nama host (`fireguard.local` / `ecobot.local`), topik MQTT, dan dashboard
+  di `http://192.168.4.1` mengikuti jawaban Uno. Serial Monitor ESP32 menulis `Uno menjawab: ini robot ...`.
+- Yang menentukan jenis robot adalah **sketch di Uno**, jadi tiap robot tetap butuh Uno-nya sendiri dengan sketch
+  masing-masing. Kabel TX/RX Uno ↔ ESP harus tersambung.
+- Kalau Uno belum menjawab dalam 5 detik, ESP memakai nama robot terakhir dulu. Begitu Uno menjawab dengan nama
+  lain, ESP menyimpan nama itu lalu restart sendiri sekali (sekitar 1 detik), supaya nama WiFi-nya ikut berganti.
+- Pindahkan ESP dalam keadaan robot mati (baterai ke-4 dicabut). Pin ESP sama di kedua robot (GPIO16/17 ke Uno).
+- Kedua dashboard ikut disimpan di flash, jadi firmware-nya sekitar 33 KB lebih besar (masih muat).
+- Untuk OTA, nama firmware-nya `auto-bridge` dan manifest-nya `manifest-auto-bridge.json`. Satu kali terbit
+  dipakai di dua robot. Firmware `fireguard-bridge`/`ecobot-bridge` ditolak oleh ESP mode auto, supaya tidak
+  tertimpa versi yang hanya cocok untuk satu robot.
 
 ### Update firmware lewat WiFi (OTA)
 
@@ -117,7 +137,7 @@ Beberapa hal di daftar komponen tidak sepenuhnya jelas bagi saya. Ini yang saya 
 | Pompa FireGuard | pompa celup mini 3–6 V lewat modul relay di D4 | `PIN_PUMP`, `PUMP_ACTIVE_HIGH` (bawaan `0` untuk relay aktif-LOW; `1` untuk MOSFET/relay aktif-HIGH) |
 | Baterai | kedua robot: 4 sel 18650 seri (14,8 V), semua modul 5 V lewat buck, `BAT_CELLS 4` | `BAT_CELLS 2` di sketch robot dan `tes_motor` kalau memakai 2 sel seri; satu sel tidak cukup untuk L298N dan Uno |
 | Mode saat menyala | **Manual** di kedua robot (tidak langsung jalan sendiri). Otomatis dinyalakan dari dashboard | FireGuard: `BOOT_MODE_AUTO 1`. EcoBot: `setup()` di sketch |
-| ESP32 EcoBot | sketch bridge yang sama dengan FireGuard | `#define ROBOT_NAME "ecobot"` di `secrets.h` |
+| ESP32 EcoBot | sketch bridge yang sama dengan FireGuard | `#define ROBOT_NAME "ecobot"` di `secrets.h`, atau `"auto"` kalau satu ESP32 dipakai bergantian di dua robot |
 
 ## Pengujian
 

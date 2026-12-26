@@ -17,22 +17,11 @@
 
 namespace web {
 
-constexpr bool sameStr(const char* a, const char* b) {
-  return *a == *b && (*a == '\0' || sameStr(a + 1, b + 1));
-}
-
 // Hanya halaman robot ini yang masuk ke flash (halaman robot lain tidak pernah dipakai, jadi dibuang
-// compiler).
-template <bool ECO> struct Page;
-template <> struct Page<true> {
-  static const uint8_t* data() { return webpage::ECOBOT_GZ; }
-  static size_t len() { return webpage::ECOBOT_GZ_LEN; }
-};
-template <> struct Page<false> {
-  static const uint8_t* data() { return webpage::FIREGUARD_GZ; }
-  static size_t len() { return webpage::FIREGUARD_GZ_LEN; }
-};
-typedef Page<sameStr(ROBOT_NAME, "ecobot")> ThisPage;
+// compiler). Dengan ROBOT_NAME "auto" kedua halaman ikut (sekitar 33 KB lebih) dan dipilih saat menyala.
+static bool pageEco() { return ROBOT_AUTO ? strcmp(robotName, "ecobot") == 0 : sameStr(ROBOT_NAME, "ecobot"); }
+static const uint8_t* pageData() { return pageEco() ? webpage::ECOBOT_GZ : webpage::FIREGUARD_GZ; }
+static size_t pageLen() { return pageEco() ? webpage::ECOBOT_GZ_LEN : webpage::FIREGUARD_GZ_LEN; }
 
 const uint8_t MAX_CONN = 3;
 const uint32_t IDLE_MS = 3000;          // koneksi yang belum mengirim permintaan lengkap dalam 3 detik ditutup
@@ -91,9 +80,9 @@ static void respond(Conn& k) {
     snprintf(h, sizeof(h),
              "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Encoding: gzip\r\n"
              "Content-Length: %u\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n",
-             (unsigned)ThisPage::len());
+             (unsigned)pageLen());
     writeText(c, h);
-    if (get) sendAll(c, ThisPage::data(), ThisPage::len());
+    if (get) sendAll(c, pageData(), pageLen());
   }
   c.stop();
 }
@@ -104,7 +93,7 @@ static void webBegin() {
   web::server.begin();
   MDNS.addService("http", "tcp", 80);
   IPAddress ip = apMode ? WiFi.softAPIP() : WiFi.localIP();
-  LOG("Dashboard dari HP/laptop: http://%s/ (atau http://%s.local/)\n", ip.toString().c_str(), NET_HOSTNAME);
+  LOG("Dashboard dari HP/laptop: http://%s/ (atau http://%s.local/)\n", ip.toString().c_str(), hostName());
 }
 
 static void webLoop() {

@@ -463,7 +463,7 @@ struct HealthInput {
   uint32_t freeHeap = 0;
   uint32_t minHeap = 0;
   bool needUno = true;          // wajib ada data dari Uno
-  const char* robot = "";       // ROBOT_NAME: Uno harus berisi firmware robot yang sama
+  const char* robot = "";       // nama robot ESP: Uno harus berisi firmware robot yang sama
   int wantTh[4] = {0};          // ambang yang harus sudah diterapkan di Uno (0 = tidak dicek)
   int wantSpd[2] = {0};
   bool fault = false;           // FAULT_MODE 1: health check sengaja digagalkan

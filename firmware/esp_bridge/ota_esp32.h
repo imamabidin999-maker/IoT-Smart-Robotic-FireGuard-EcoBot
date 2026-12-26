@@ -194,7 +194,7 @@ static void otaFillInfo(JsonObject o) {
     o["lastVer"] = otaSt.lastVer;
     o["lastMsg"] = otaSt.lastMsg;
   }
-  o["host"] = NET_HOSTNAME;
+  o["host"] = hostName();
   o["group"] = GROUP_ID;
 }
 
@@ -377,7 +377,7 @@ static void otaSetupPush() {
     LOG("[OTA] Push OTA mati: isi OTA_PASSWORD di secrets.h untuk upload lewat WiFi.\n");
     return;
   }
-  ArduinoOTA.setHostname(NET_HOSTNAME);
+  ArduinoOTA.setHostname(hostName());
   ArduinoOTA.setPassword(OTA_PASSWORD);
   ArduinoOTA.onStart([]() {
     otaBusy = true;
@@ -412,9 +412,9 @@ static void otaSetupPush() {
     LOG("[OTA] %s\n", msg);
     otaSetStatus("error", "", -1, msg);
   });
-  ArduinoOTA.begin();                                       // ikut menyalakan mDNS dengan nama NET_HOSTNAME
+  ArduinoOTA.begin();                                       // ikut menyalakan mDNS dengan nama hostName()
   otaPushOn = true;
-  LOG("[OTA] Push OTA siap. Di Arduino IDE pilih port jaringan \"%s\" (%s).\n", NET_HOSTNAME,
+  LOG("[OTA] Push OTA siap. Di Arduino IDE pilih port jaringan \"%s\" (%s).\n", hostName(),
       (apMode ? WiFi.softAPIP() : WiFi.localIP()).toString().c_str());
 }
 
@@ -712,7 +712,7 @@ static void otaFillHealth(ota::HealthInput& in) {
   in.freeHeap = ESP.getFreeHeap();
   in.minHeap = MIN_FREE_HEAP;
   in.needUno = OTA_BUTUH_UNO;
-  in.robot = ROBOT_NAME;
+  in.robot = robotName;
   in.fault = (FAULT_MODE == 1);
   paramWanted(in.wantTh, in.wantSpd, ota::isEcoBot(robot));
 }

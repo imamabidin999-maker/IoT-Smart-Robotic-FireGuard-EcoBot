@@ -16,4 +16,5 @@
 #define SERVER_BASE   "http://192.168.10.23:8000"   // server update. Kosongkan ("") kalau belum dipakai
 
 // #define NET_HOSTNAME "iot-kel04"            // kalau asisten meminta nama host format iot-kelNN
-// #define ROBOT_NAME   "ecobot"               // untuk ESP di robot EcoBot
+// #define ROBOT_NAME   "ecobot"               // untuk ESP yang khusus di robot EcoBot
+// #define ROBOT_NAME   "auto"                 // satu ESP32 dipakai bergantian di FireGuard dan EcoBot

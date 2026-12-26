@@ -283,7 +283,8 @@ GND Uno ─────────────────────── GN
   dekatnya; banyak papan menerima 6,5–16 V, cocok untuk baterai 2S) atau 5 V dari buck ke pin 5V papan.
 - Sketch `esp_bridge` jalan di ESP32 dan ESP8266.
 - Pengaturan ada di `config.h`; nama/password WiFi dan password OTA ditulis di `secrets.h` (salin dari
-  `secrets.example.h`, tidak ikut ke GitHub). `ROBOT_NAME` diisi `fireguard` atau `ecobot`. Kalau `WIFI_SSID`
+  `secrets.example.h`, tidak ikut ke GitHub). `ROBOT_NAME` diisi `fireguard` atau `ecobot`,
+  atau `auto` kalau satu ESP32 dipakai bergantian di dua robot (jenis robot dibaca dari Uno saat menyala). Kalau `WIFI_SSID`
   tidak diisi, ESP langsung membuat WiFi sendiri bernama `<robot>-robot` (password dari `AP_PASS`) dan
   dashboard tersambung ke `192.168.4.1`. Kalau `WIFI_SSID` diisi tapi gagal tersambung dalam 15 detik, ESP
   juga membuat WiFi sendiri.

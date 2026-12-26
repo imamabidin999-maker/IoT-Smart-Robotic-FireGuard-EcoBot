@@ -22,6 +22,7 @@ let keyDir;
 const V = (v) => `"${v}"`;
 const HTTPS_SECRETS = TEST_SECRETS.replace('"http://sim.local:8000"', '"https://sim.local"');
 const ECO_SECRETS = `${TEST_SECRETS}#define ROBOT_NAME    "ecobot"\n`;
+const AUTO_SECRETS = `${TEST_SECRETS}#define ROBOT_NAME    "auto"\n`;
 const ECO = { SIM_UNO: 'ecobot' };          // Uno palsu berperan sebagai EcoBot 2.2.0
 
 before(async () => {
@@ -51,6 +52,8 @@ before(async () => {
     eco110: { set: { FW_VERSION: V('1.1.0') }, secrets: ECO_SECRETS },
     eco120: { set: { FW_VERSION: V('1.2.0') }, secrets: ECO_SECRETS },
     eco121: { set: { FW_VERSION: V('1.2.1') }, secrets: ECO_SECRETS },
+    au110: { set: { FW_VERSION: V('1.1.0') }, secrets: AUTO_SECRETS },
+    au120: { set: { FW_VERSION: V('1.2.0') }, secrets: AUTO_SECRETS },
     ecopar130: { set: { FW_VERSION: V('1.3.0'), PARAM_JARAK_DEPAN: '30', PARAM_JARAK_SERONG: '25', PARAM_PWM_MAJU: '120' }, secrets: ECO_SECRETS },
   };
   const names = Object.keys(specs);
@@ -500,5 +503,32 @@ test('EcoBot: parameter lewat OTA (jarak menghindar & PWM maju) dikirim dengan C
   assert.equal(info.th.obst, 30);
   assert.equal(info.spd.fwd, 120);
   assert.match(s.log(), /v1\.3\.0 dikonfirmasi VALID/);
+  await s.close();
+});
+
+// ------------------------------------------------------------------
+//  ROBOT_NAME "auto": satu firmware "auto-bridge" untuk dua robot
+// ------------------------------------------------------------------
+test('ROBOT_NAME "auto": Pull OTA memakai manifest auto-bridge, health check lolos di EcoBot maupun FireGuard', { skip }, async () => {
+  const AUTO = { product: 'auto-bridge' };
+  const dev = await freshDevice('autoeco', 'au110', '1.1.0', ECO);
+  const inst = await installAndReboot(dev, 'au120', '1.2.0', AUTO);
+  assert.ok(inst.lines.some((l) => /HTTP GET .*\/kel04\/manifest-auto-bridge\.json/.test(l)), 'manifest auto-bridge');
+  assert.ok(inst.lines.some((l) => /HTTP GET .*auto-bridge-1\.2\.0\.bin/.test(l)));
+  let s = dev.boot();
+  await s.run('INIT', 'T 8000');
+  assert.equal(dev.boots.at(-1), 'au120');
+  assert.match(s.log(), /Uno menjawab: ini robot ecobot/);
+  assert.match(s.log(), /\[Health\] LULUS/);
+  assert.match(s.log(), /v1\.2\.0 dikonfirmasi VALID/);
+  await s.close();
+
+  // firmware "ecobot-bridge" tidak boleh menimpa firmware auto (robot lain jadi tidak bisa dipakai)
+  dev.publish('eco121', '1.2.1', [], ECO_PRODUCT);
+  s = dev.boot({ SIM_UNO: 'fireguard' });
+  await s.run('INIT', 'T 500', 'WSC', 'T 50');
+  assert.match(s.log(), /Uno menjawab: ini robot fireguard/);
+  assert.equal(s.ws('bridge')[0].robot, 'fireguard');
+  assert.ok(!s.ota().some((o) => o.st === 'available' && o.ver === '1.2.1'), 'manifest ecobot-bridge tidak dibaca');
   await s.close();
 });

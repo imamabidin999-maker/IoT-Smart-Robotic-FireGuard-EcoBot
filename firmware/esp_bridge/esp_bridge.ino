@@ -1,7 +1,10 @@
 /*
   ESP bridge — jembatan WiFi <-> Arduino Uno (untuk FireGuard maupun EcoBot)
   ------------------------------------------------------------------
-  Sketch yang sama dipakai di dua robot. Bedanya cuma ROBOT_NAME di config.h.
+  Sketch yang sama dipakai di dua robot. Bedanya cuma ROBOT_NAME di config.h / secrets.h:
+    "fireguard" atau "ecobot" : ESP ini khusus untuk satu robot
+    "auto"                    : satu ESP32 dipakai bergantian di dua robot. Saat menyala ESP bertanya ke
+                                Uno robot apa ini, lalu nama WiFi, nama host, dan dashboard mengikutinya.
 
   Yang dikerjakan ESP di sini hampir cuma "meneruskan":
     Uno  --(Serial, JSON per baris)-->  ESP  -->  dashboard (WebSocket, dan MQTT kalau diaktifkan)
@@ -38,6 +41,7 @@
 #if defined(ESP32)
   #include <WiFi.h>
   #include <ESPmDNS.h>
+  #include <Preferences.h>
   #define UnoSerial  Serial2
   #define LOG(...)   Serial.printf(__VA_ARGS__)
   #define BOARD_NAME "esp32"
@@ -65,6 +69,27 @@
 // versi yang sama seperti di manifest.
 #define FW_PRODUCT ROBOT_NAME "-bridge"
 const char FW_ID[] = "FWID:" FW_PRODUCT ":" FW_VERSION ";";
+
+// ------------------------------------------------------------------
+//  Nama robot
+// ------------------------------------------------------------------
+constexpr bool sameStr(const char* a, const char* b) {
+  return *a == *b && (*a == '\0' || sameStr(a + 1, b + 1));
+}
+// ROBOT_NAME "auto": jenis robot dibaca dari pesan info Uno saat ESP menyala (lihat detectRobot()).
+// Firmware-nya tetap satu, bernama "auto-bridge", jadi bisa dipindah ke robot mana saja.
+static constexpr bool ROBOT_AUTO = sameStr(ROBOT_NAME, "auto");
+#if defined(ESP8266)
+static_assert(!ROBOT_AUTO, "ROBOT_NAME \"auto\" hanya untuk ESP32. Di ESP8266 isi \"fireguard\" atau \"ecobot\".");
+#endif
+static_assert(ROBOT_AUTO || sameStr(ROBOT_NAME, "fireguard") || sameStr(ROBOT_NAME, "ecobot"),
+              "ROBOT_NAME harus \"fireguard\", \"ecobot\", atau \"auto\"");
+
+// nama robot yang sedang dipakai: ROBOT_NAME, atau hasil deteksi kalau ROBOT_NAME "auto"
+static char robotName[12] = ROBOT_NAME;
+
+// nama di jaringan (<nama>.local, port jaringan Arduino IDE). Bawaannya sama dengan nama robot.
+static const char* hostName() { return sameStr(NET_HOSTNAME, ROBOT_NAME) ? robotName : NET_HOSTNAME; }
 
 #if PARAM_API_WASPADA && PARAM_API_BAHAYA && (PARAM_API_WASPADA <= PARAM_API_BAHAYA)
   #error "PARAM_API_WASPADA harus lebih besar dari PARAM_API_BAHAYA (sensor api: nilai kecil = api)"
@@ -242,12 +267,89 @@ static void paramSync(unsigned long now) {
 #include "web_server.h"
 
 // ------------------------------------------------------------------
+//  ROBOT_NAME "auto": satu ESP32 untuk dua robot
+// ------------------------------------------------------------------
+// Saat menyala ESP mengirim INFO ke Uno dan menunggu jawabannya ("robot":"fireguard" / "ecobot").
+// Nama yang didapat disimpan di NVS. Kalau Uno belum menjawab dalam ROBOT_DETECT_MS (kabel TX/RX
+// lepas, Uno masih menyala), ESP memakai nama terakhir itu dulu. Begitu Uno menjawab dengan nama
+// lain, nama baru disimpan lalu ESP restart sekali supaya nama WiFi dan dashboard ikut berganti.
+#if defined(ESP32)
+static bool knownRobot(const char* n) { return !strcmp(n, "fireguard") || !strcmp(n, "ecobot"); }
+
+static void robotSave(const char* n) {
+  Preferences p;
+  p.begin("bridge", false);
+  p.putBytes("robot", n, strlen(n) + 1);
+  p.end();
+}
+
+static void detectRobot() {
+  if (!ROBOT_AUTO) return;
+  char saved[12] = "";
+  Preferences p;
+  p.begin("bridge", false);
+  if (p.getBytesLength("robot") <= sizeof(saved)) p.getBytes("robot", saved, sizeof(saved));
+  p.end();
+  saved[sizeof(saved) - 1] = '\0';
+
+  LOG("ROBOT_NAME \"auto\": menanyakan jenis robot ke Uno...\n");
+  const uint32_t t0 = millis();
+  uint32_t lastAsk = 0;
+  bool asked = false;
+  while (millis() - t0 < ROBOT_DETECT_MS) {
+    if (!asked || millis() - lastAsk >= 1000UL) {   // Uno yang baru menyala bisa melewatkan INFO pertama
+      forwardToUno("INFO");
+      lastAsk = millis();
+      asked = true;
+    }
+    otaBeat();
+    readUno();
+    if (robot.info && knownRobot(robot.robot)) break;
+    delay(20);
+  }
+
+  if (robot.info && knownRobot(robot.robot)) {
+    ota::copyStr(robotName, sizeof(robotName), robot.robot);
+    LOG("Uno menjawab: ini robot %s.\n", robotName);
+    if (strcmp(saved, robotName) != 0) robotSave(robotName);
+  } else if (knownRobot(saved)) {
+    ota::copyStr(robotName, sizeof(robotName), saved);
+    LOG("Uno belum menjawab dalam %lu detik. Sementara memakai nama terakhir: %s (cek kabel TX/RX Uno).\n",
+        (unsigned long)(ROBOT_DETECT_MS / 1000UL), robotName);
+  } else {
+    ota::copyStr(robotName, sizeof(robotName), "fireguard");
+    LOG("Uno belum menjawab dan belum ada nama tersimpan. Sementara memakai: fireguard (cek kabel TX/RX Uno).\n");
+  }
+}
+
+static void robotWatch() {
+  if (!ROBOT_AUTO) return;
+  static uint32_t lastAsk = 0;
+  if (!robot.info) {                                  // Uno menyala belakangan: tanya lagi tiap 3 detik
+    if (robot.tel && millis() - lastAsk >= 3000UL) { forwardToUno("INFO"); lastAsk = millis(); }
+    return;
+  }
+  if (!knownRobot(robot.robot) || !strcmp(robot.robot, robotName)) return;
+  if (otaLocksMotion()) return;                       // jangan restart saat update / masa percobaan
+  LOG("Uno ternyata robot %s, bukan %s. Nama disimpan, ESP restart supaya WiFi dan dashboard ikut berganti.\n",
+      robot.robot, robotName);
+  robotSave(robot.robot);
+  forwardToUno("STOP");
+  delay(100);
+  ESP.restart();
+}
+#else
+static inline void detectRobot() {}
+static inline void robotWatch() {}
+#endif
+
+// ------------------------------------------------------------------
 //  Perintah dari dashboard
 // ------------------------------------------------------------------
 static void sendBridgeInfo(Source src, uint8_t num) {
   JsonDocument d;
   d["t"] = "bridge";
-  d["robot"] = ROBOT_NAME;
+  d["robot"] = robotName;
   d["fw"] = FW_VERSION;
   d["id"] = FW_ID;
   d["board"] = BOARD_NAME;
@@ -347,10 +449,10 @@ static void startWifi() {
   if (adaWifi) {
     WiFi.mode(WIFI_STA);
 #if defined(ESP32)
-    WiFi.setHostname(NET_HOSTNAME);
+    WiFi.setHostname(hostName());
     WiFi.setSleep(false);               // latensi lebih rendah
 #else
-    WiFi.hostname(NET_HOSTNAME);
+    WiFi.hostname(hostName());
     WiFi.setSleepMode(WIFI_NONE_SLEEP);
 #endif
     WiFi.setAutoReconnect(true);
@@ -379,7 +481,7 @@ static void startWifi() {
   // buat WiFi sendiri supaya dashboard tetap bisa tersambung (alamat 192.168.4.1)
   apMode = true;
   WiFi.mode(WIFI_AP);
-  String apName = String(ROBOT_NAME) + "-robot";
+  String apName = String(robotName) + "-robot";
   WiFi.softAP(apName.c_str(), AP_PASS);
   LOG("Mode AP: WiFi \"%s\", alamat robot %s (password ada di config.h / secrets.h)\n",
       apName.c_str(), WiFi.softAPIP().toString().c_str());
@@ -407,7 +509,7 @@ static void mqttLoop() {
 #else
     uint32_t chip = ESP.getChipId();
 #endif
-    String cid = String("kopak-") + ROBOT_NAME + "-" + String(chip, HEX);
+    String cid = String("kopak-") + robotName + "-" + String(chip, HEX);
     // will: kalau ESP mati mendadak, broker otomatis menandai robot "offline"
     if (mqtt.connect(cid.c_str(), MQTT_USER, MQTT_PASS, topicStatus.c_str(), 0, true, "offline")) {
       mqtt.publish(topicStatus.c_str(), "online", true);
@@ -438,13 +540,14 @@ void setup() {
   LOG("\n=== %s | %s | %s | firmware v%s ===\n", GROUP_ID, ROBOT_NAME, BOARD_NAME, FW_VERSION);
   LOG("Penanda versi: %s\n", FW_ID);
   otaEarlyBoot();                   // masa percobaan / rollback dicek sebelum hal lain
+  detectRobot();                    // ROBOT_NAME "auto": tanya Uno ini robot apa
 
   startWifi();
-  otaSetup();                       // Push OTA ikut menyalakan mDNS dengan nama NET_HOSTNAME
+  otaSetup();                       // Push OTA ikut menyalakan mDNS dengan nama hostName()
 
-  if (!otaPushOn) MDNS.begin(NET_HOSTNAME);
+  if (!otaPushOn) MDNS.begin(hostName());
   MDNS.addService("ws", "tcp", WS_PORT);
-  LOG("mDNS: %s.local\n", NET_HOSTNAME);
+  LOG("mDNS: %s.local\n", hostName());
   webBegin();                       // dashboard untuk HP di http://<alamat robot>/
 
   ws.begin();
@@ -452,7 +555,7 @@ void setup() {
   forwardToUno("INFO");             // minta versi firmware dan pengaturan Uno
 
 #if USE_MQTT
-  String base = String(MQTT_PREFIX) + "/" + ROBOT_NAME + "/";
+  String base = String(MQTT_PREFIX) + "/" + robotName + "/";
   topicCmd = base + "cmd";
   topicTel = base + "tel";
   topicStatus = base + "status";
@@ -471,6 +574,7 @@ void loop() {
   webLoop();
   readUno();
   paramSync(millis());
+  robotWatch();
 #if USE_MQTT
   mqttLoop();
 #endif

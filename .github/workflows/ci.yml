@@ -122,5 +122,19 @@ jobs:
           test -f out/srv-eco/kel04/manifest-ecobot-bridge.json
           git checkout -- firmware/esp_bridge && rm -f firmware/esp_bridge/secrets.h
 
+      - name: ESP bridge (ROBOT_NAME auto, satu ESP32 untuk dua robot)
+        run: |
+          cd firmware/esp_bridge
+          cp secrets.example.h secrets.h
+          echo '#define ROBOT_NAME "auto"' >> secrets.h
+          cd ../..
+          set -o pipefail
+          arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default --output-dir out/bridge-auto firmware/esp_bridge | tee "$RUNNER_TEMP/ukuran.txt"
+          echo "::notice title=Flash esp_bridge auto, dua dashboard (esp32 ${{ matrix.esp32 }})::$(grep -o 'Sketch uses.*' "$RUNNER_TEMP/ukuran.txt")"
+          python3 tools/ota/publish_fw.py --root out/srv-auto --group kel04 --base-url http://192.168.10.23:8000 \
+            --channel both --tanpa-tanda-tangan --bin out/bridge-auto/esp_bridge.ino.bin
+          test -f out/srv-auto/kel04/manifest-auto-bridge.json
+          git checkout -- firmware/esp_bridge && rm -f firmware/esp_bridge/secrets.h
+
       - name: ESP bridge (ESP8266, hanya Push OTA)
         run: arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --warnings default firmware/esp_bridge

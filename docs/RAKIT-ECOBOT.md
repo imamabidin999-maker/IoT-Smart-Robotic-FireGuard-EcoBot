@@ -333,6 +333,10 @@ Uno D0 (RX) ◄──────────── pin S 17 papan ekstensi (GPI
    #define ROBOT_NAME "ecobot"
    ```
 
+   ESP32-nya dipakai bergantian dengan FireGuard? Tulis `#define ROBOT_NAME "auto"` sebagai ganti `"ecobot"`.
+   ESP akan bertanya ke Uno setiap kali menyala, jadi bisa dipindah ke FireGuard tanpa upload ulang
+   (penjelasan lengkap di README bagian *Satu ESP32 untuk dua robot*).
+
    Pengaturan lain memakai nilai bawaan di `config.h`: robot membuat WiFi sendiri bernama `ecobot-robot`
    (password `kopak1234`, alamat robot `192.168.4.1`). Jangan menyalin seluruh isi `secrets.example.h` kalau
    belum perlu: di dalamnya ada contoh WiFi lab dan password WiFi robot yang berbeda (`ganti-password-ap`),
@@ -348,7 +352,8 @@ Uno D0 (RX) ◄──────────── pin S 17 papan ekstensi (GPI
    laptop ikut menyuplai semua sensor lewat ESP32 dan upload bisa gagal.
 4. Serial Monitor ESP32 (baud 115200) harus menulis `Mode AP: WiFi "ecobot-robot"`. Kalau yang tertulis
    `fireguard-robot`, baris `ROBOT_NAME` di `secrets.h` belum terbaca: cek tab `secrets.h` ada di folder yang
-   sama dengan `esp_bridge.ino`.
+   sama dengan `esp_bridge.ino`. Dengan `ROBOT_NAME "auto"`, baris sebelumnya harus `Uno menjawab: ini robot
+   ecobot`. Kalau yang muncul `Uno belum menjawab`, cek kabel TX/RX Uno ↔ ESP dan pastikan Uno berisi sketch EcoBot.
 
 ---
 
@@ -431,7 +436,7 @@ Bedanya hanya:
 | Sampah terdorong keluar, bukan masuk | arah putar sikat terbalik: tukar kabel motor sapu |
 | Robot menghindari sampah kecil | sensor Depan terlalu rendah, naikkan posisinya |
 | Kapasitas wadah tidak masuk akal | ukur ulang `BIN_EMPTY_CM` saat wadah kosong |
-| Serial Monitor ESP32 menulis `fireguard-robot`, bukan `ecobot-robot` | `#define ROBOT_NAME "ecobot"` belum ada di `secrets.h`, atau tab `secrets.h` tidak di folder `esp_bridge` |
+| Serial Monitor ESP32 menulis `fireguard-robot`, bukan `ecobot-robot` | `#define ROBOT_NAME "ecobot"` (atau `"auto"`) belum ada di `secrets.h`, atau tab `secrets.h` tidak di folder `esp_bridge`. Mode `"auto"`: Uno tidak menjawab (kabel TX/RX, atau Uno masih berisi sketch FireGuard) |
 | Masalah upload ESP32 (port tidak muncul, `Connecting....`, ratusan `undefined reference`) | lihat tabel *Kalau ada masalah* di [RAKIT-FIREGUARD.md](RAKIT-FIREGUARD.md), penyebab dan caranya sama |
 | Update firmware ESP lewat WiFi gagal, ditahan, atau dibatalkan | lihat tabel *Kalau macet* di [OTA.md](OTA.md) |
 | Dashboard terus "Menyambung..." dengan alamat `ecobot.local`, padahal dengan IP bisa | laptop/HP atau jaringannya tidak mendukung alamat `.local`. Pakai IP |

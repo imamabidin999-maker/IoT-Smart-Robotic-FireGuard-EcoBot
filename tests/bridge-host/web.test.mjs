@@ -30,6 +30,7 @@ before(async () => {
   const specs = {
     web: {},
     webeco: { secrets: `${TEST_SECRETS}#define ROBOT_NAME    "ecobot"\n` },
+    webauto: { secrets: `${TEST_SECRETS}#define ROBOT_NAME    "auto"\n` },
     webport: { set: { WS_PORT: '8081' } },
     weboff: { set: { WEB_DASHBOARD: '0' } },
   };
@@ -151,4 +152,76 @@ test('EcoBot menyajikan halaman EcoBot; WS_PORT lain diarahkan ke /?ws=PORT; WEB
   assert.equal(reply(o, 1), null);
   assert.doesNotMatch(o.log(), /Dashboard dari HP/);
   await o.close();
+});
+
+// ------------------------------------------------------------------
+//  ROBOT_NAME "auto": satu ESP32 dipindah-pindah antara FireGuard dan EcoBot
+// ------------------------------------------------------------------
+test('ROBOT_NAME "auto": ESP32 yang sama dipindah ke EcoBot lalu kembali ke FireGuard, nama WiFi dan dashboard ikut', { skip }, async () => {
+  const d = new Device('webauto', bins);
+  devices.push(d);
+  d.usbFlash('webauto', '1.2.0', 'auto-bridge');
+
+  // dipasang di FireGuard
+  let s = d.boot({ SIM_STA: '0' });
+  await s.run('INIT', 'T 50', 'WSC', 'HTTP 1 GET / HTTP/1.1', 'T 50');
+  assert.match(s.log(), /Uno menjawab: ini robot fireguard/);
+  assert.match(s.log(), /Mode AP: WiFi "fireguard-robot"/);
+  assert.match(s.log(), /mDNS: fireguard\.local/);
+  assert.equal(reply(s, 1).hash, fnv(pages.FIREGUARD), 'halaman FireGuard');
+  const b = s.ws('bridge')[0];
+  assert.equal(b.robot, 'fireguard');
+  assert.match(b.id, /^FWID:auto-bridge:1\.2\.0;$/);
+  assert.equal(s.restarted, false);
+  await s.close();
+
+  // ESP yang sama dipindah ke EcoBot: tanpa upload ulang
+  s = d.boot({ SIM_STA: '0', SIM_UNO: 'ecobot' });
+  await s.run('INIT', 'T 50', 'WSC', 'HTTP 1 GET / HTTP/1.1', 'T 50', 'WS BRUSH 60', 'T 1000');
+  assert.match(s.log(), /Uno menjawab: ini robot ecobot/);
+  assert.match(s.log(), /Mode AP: WiFi "ecobot-robot"/);
+  assert.equal(reply(s, 1).hash, fnv(pages.ECOBOT), 'halaman EcoBot');
+  assert.equal(s.ws('bridge')[0].robot, 'ecobot');
+  assert.ok(s.uno().includes('BRUSH 60'), 'perintah dashboard diteruskan ke Uno');
+  assert.equal(s.restarted, false);
+  await s.close();
+
+  // kembali ke FireGuard, WiFi rumah/hotspot ditemukan
+  s = d.boot({ SIM_STA: '1' });
+  await s.run('INIT', 'T 50', 'WSC', 'T 50');
+  assert.match(s.log(), /Uno menjawab: ini robot fireguard/);
+  assert.match(s.log(), /http:\/\/fireguard\.local\//);
+  assert.equal(s.ws('bridge')[0].robot, 'fireguard');
+  await s.close();
+});
+
+test('ROBOT_NAME "auto": Uno telat menjawab -> pakai nama terakhir dulu, lalu restart sekali kalau ternyata robot lain', { skip }, async () => {
+  const d = new Device('webauto2', bins);
+  devices.push(d);
+  d.usbFlash('webauto', '1.2.0', 'auto-bridge');
+
+  // pertama kali menyala, Uno belum menjawab dan belum ada nama tersimpan
+  let s = d.boot({ SIM_STA: '0', SIM_UNO: 'ecobot' });
+  await s.run('UNO off', 'INIT', 'T 50');
+  assert.match(s.log(), /belum ada nama tersimpan\. Sementara memakai: fireguard/);
+  assert.match(s.log(), /Mode AP: WiFi "fireguard-robot"/);
+  // Uno EcoBot akhirnya menjawab: nama disimpan, ESP restart
+  await s.run('UNO on', 'T 4000');
+  assert.match(s.log(), /Uno ternyata robot ecobot, bukan fireguard/);
+  assert.ok(s.restarted, 'restart supaya nama WiFi berganti');
+  assert.ok(s.uno().includes('STOP'));
+
+  s = d.boot({ SIM_STA: '0', SIM_UNO: 'ecobot' });
+  await s.run('INIT', 'T 4000');
+  assert.match(s.log(), /Mode AP: WiFi "ecobot-robot"/);
+  assert.equal(s.restarted, false, 'tidak restart lagi');
+  await s.close();
+
+  // boot berikutnya Uno mati: nama terakhir (ecobot) dipakai, tidak restart
+  s = d.boot({ SIM_STA: '0', SIM_UNO: 'ecobot' });
+  await s.run('UNO off', 'INIT', 'T 4000');
+  assert.match(s.log(), /Sementara memakai nama terakhir: ecobot/);
+  assert.match(s.log(), /Mode AP: WiFi "ecobot-robot"/);
+  assert.equal(s.restarted, false);
+  await s.close();
 });

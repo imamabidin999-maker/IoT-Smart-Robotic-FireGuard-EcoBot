@@ -13,7 +13,7 @@ static void otaEarlyBoot() {}
 
 static void otaSetup() {
   if (strlen(OTA_PASSWORD) == 0) return;                   // tanpa password, Push OTA tidak dinyalakan
-  ArduinoOTA.setHostname(NET_HOSTNAME);
+  ArduinoOTA.setHostname(hostName());
   ArduinoOTA.setPassword(OTA_PASSWORD);
   ArduinoOTA.onStart([]() {
     otaBusy = true;
@@ -42,7 +42,7 @@ static void otaFillInfo(JsonObject o) {
   o["sig"] = 0;
   o["rb"] = "none";
   o["st"] = otaBusy ? "push" : "idle";
-  o["host"] = NET_HOSTNAME;
+  o["host"] = hostName();
   o["group"] = GROUP_ID;
 }
 
