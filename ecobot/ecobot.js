@@ -51,6 +51,7 @@
   let dash = null;
   let th = { det: 50, near: 20, side: 10 };
   let pins = DEFAULT_PINS.slice();
+  let usOn = [1, 1, 1, 1, 1, 1];   // sensor yang dipasang (US_ON di sketch Uno)
   let brushPwm = true;                 // false = motor sapu lewat relay (hanya nyala/mati)
   let cards = [];
   let chart = null;
@@ -266,7 +267,8 @@
       if (alive && tel && Array.isArray(tel.d) && typeof tel.d[i] === 'number') {
         const lv = K.clamp((tel.l && tel.l[i]) | 0, 0, 2);
         const ue = tel.ue ? tel.ue[i] | 0 : 0;
-        if (UE_TEXT[ue]) { status = 'err'; text = UE_TEXT[ue]; }      // tidak ada pantulan karena kabel, bukan ruangan kosong
+        if (!usOn[i]) { status = 'off'; text = 'Tidak dipasang'; }
+        else if (UE_TEXT[ue]) { status = 'err'; text = UE_TEXT[ue]; }      // tidak ada pantulan karena kabel, bukan ruangan kosong
         else {
           status = LEVEL_KEY[lv];
           text = LEVEL_TEXT[lv];
@@ -314,7 +316,7 @@
     el.brushRelayNote.hidden = brushPwm;
 
     // wadah (sensor Wadah yang lepas tidak bisa mengukur isi)
-    const binLost = !!(alive && tel && tel.ue && UE_TEXT[tel.ue[5] | 0]);
+    const binLost = !usOn[5] || !!(alive && tel && tel.ue && UE_TEXT[tel.ue[5] | 0]);
     if (alive && tel && typeof tel.bin === 'number' && !binLost) {
       const pct = K.clamp(tel.bin, 0, 100);
       const color = pct >= BIN_FULL ? 'var(--danger)' : (pct >= BIN_WARN ? 'var(--warn)' : 'var(--accent)');
@@ -357,6 +359,7 @@
 
   function onInfo(info) {
     if (Array.isArray(info.pins)) { pins = info.pins.map(String); refreshSubs(); }
+    usOn = Array.isArray(info.usOn) ? US_NAMES.map((_, i) => (info.usOn[i] === 0 ? 0 : 1)) : [1, 1, 1, 1, 1, 1];
     if (info.th && typeof info.th === 'object') {
       th = { det: +info.th.det || th.det, near: +info.th.near || th.near, side: +info.th.side || th.side };
       chart.o.thresholds = [{ y: th.det, label: 'terdeteksi' }, { y: th.near, label: 'dekat' }];

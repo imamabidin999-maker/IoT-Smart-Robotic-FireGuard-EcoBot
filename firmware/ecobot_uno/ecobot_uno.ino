@@ -40,6 +40,9 @@
 #define PIN_ENB         6      // PWM
 #define PIN_IN3         9
 #define PIN_IN4         10
+// 1 = kabel motor kebalik sisi: motor KANAN di channel A (OUT1/OUT2), motor KIRI di channel B (OUT3/OUT4).
+// Tanda: ketik DRV 60 0, robot malah berputar ke kiri.
+#define SWAP_SIDES      0
 #define INVERT_LEFT     0      // ganti 1 kalau roda kiri berputar terbalik
 #define INVERT_RIGHT    0      // ganti 1 kalau roda kanan berputar terbalik
 
@@ -67,6 +70,12 @@ static const uint8_t US_ECHO[US_COUNT] = { A0, A1, A2, A3, A4, 13 };
 #define US_KIRI         3
 #define US_KANAN        4
 #define US_WADAH        5
+// Sensor mana yang benar-benar dipasang: 1 = dipasang, 0 = tidak. Urutan sama seperti di atas:
+//                                  Depan Kiri-depan Kanan-depan Kiri Kanan Wadah
+static const uint8_t US_ON[US_COUNT] = { 1,    1,         1,         1,   1,    1 };
+// Sensor yang 0 tidak diukur dan tidak dianggap "kabel lepas", jadi mode otomatis tetap jalan.
+// Minimal sensor Depan harus dipasang. Contoh robot sapu sederhana dengan 3 sensor depan saja:
+//   { 1, 1, 1, 0, 0, 0 }      Tanpa sensor Wadah, kapasitas wadah di dashboard tidak ditampilkan.
 
 // ---- baterai ----
 // Jumlah sel 18650 yang disusun SERI: 4 (14,8 V, wajib lewat buck untuk modul 5 V) atau 2 (7,4 V).
@@ -280,8 +289,13 @@ static void motorSet(int left, int right) {
   outL = left; outR = right;
   if (INVERT_LEFT)  left  = -left;
   if (INVERT_RIGHT) right = -right;
+#if SWAP_SIDES
+  driveSide(left,  PIN_IN3, PIN_IN4, PIN_ENB);
+  driveSide(right, PIN_IN1, PIN_IN2, PIN_ENA);
+#else
   driveSide(left,  PIN_IN1, PIN_IN2, PIN_ENA);
   driveSide(right, PIN_IN3, PIN_IN4, PIN_ENB);
+#endif
 }
 
 static void motorStop() { motorSet(0, 0); }
@@ -420,9 +434,13 @@ static const __FlashStringHelper* usName(uint8_t i) {
   }
 }
 
-static void usCheck(uint8_t i, unsigned long now) {
-  // Pin Echo sensor yang tersambung selalu kembali LOW di antara pengukuran
+// Pin Echo sensor yang tersambung selalu kembali LOW di antara pengukuran
+static void usSeeLow(unsigned long now) {
   for (uint8_t k = 0; k < US_COUNT; k++) if (digitalRead(US_ECHO[k]) == LOW) usLowAt[k] = now;
+}
+
+static void usCheck(uint8_t i, unsigned long now) {
+  usSeeLow(now);
   uint8_t e = 0;
   if (now - usLowAt[i] >= US_STUCK_MS) {
     e = 1;
@@ -450,6 +468,13 @@ static bool frontSensorErr() { return false; }
 static void usStep(unsigned long now) {
   uint8_t i = usNext;
   usNext = (usNext + 1) % US_COUNT;
+  if (!US_ON[i]) {                     // sensor tidak dipasang: tidak diukur
+    usDist[i] = -1; usLvl[i] = 0;
+#if SENSOR_CHECK
+    usSeeLow(now);                     // tetap mengamati pin Echo sensor lain di sela pengukuran
+#endif
+    return;
+  }
 
   int d = usMeasure(i);
 #if SENSOR_CHECK
@@ -602,7 +627,9 @@ static const char* stateName() {
 static void sendInfo() {
   Serial.print(F("{\"t\":\"info\",\"robot\":\"ecobot\",\"kind\":\"sweeper\",\"fw\":\"" FW_VERSION
                  "\",\"us\":[\"Depan\",\"Kiri-depan\",\"Kanan-depan\",\"Kiri\",\"Kanan\",\"Wadah\"]"
-                 ",\"pins\":[\"A0\",\"A1\",\"A2\",\"A3\",\"A4\",\"D13\"],\"th\":{\"det\":"));
+                 ",\"pins\":[\"A0\",\"A1\",\"A2\",\"A3\",\"A4\",\"D13\"],\"usOn\":["));
+  for (uint8_t i = 0; i < US_COUNT; i++) { if (i) Serial.print(','); Serial.print((int)US_ON[i]); }
+  Serial.print(F("],\"th\":{\"det\":"));
   Serial.print(DETECT_CM);       Serial.print(F(",\"near\":"));
   Serial.print(NEAR_CM);         Serial.print(F(",\"side\":"));
   Serial.print(SIDE_NEAR_CM);    Serial.print(F(",\"binE\":"));

@@ -553,6 +553,17 @@ test('ecobot demo: 5 sensor rintangan, level, dan klik simulasi', async () => {
   });
 });
 
+test('ecobot: sensor yang tidak dipasang (usOn 0 di info) tampil "Tidak dipasang", kapasitas wadah disembunyikan', async () => {
+  await run('ecobot', {}, async ({ page }) => {
+    await waitText(page, '#sensorList .sensor-card:nth-child(1) .sensor-value', /\d+ cm/);
+    await page.evaluate(() => { const s = window.ecobot.link.sim; s.emit(Object.assign(s.info(), { usOn: [1, 1, 1, 0, 0, 0] })); });
+    await page.waitForFunction(() => document.querySelectorAll('#sensorList .sensor-card')[3].dataset.status === 'off');
+    for (const i of [4, 5]) assert.match(await text(page, `#sensorList .sensor-card:nth-child(${i}) .sensor-status`), /^tidak dipasang$/i);
+    assert.match(await text(page, '#sensorList .sensor-card:nth-child(1) .sensor-value'), /\d+ cm/, 'sensor Depan tetap terbaca');
+    await waitText(page, '#binLevelValue', /^—$/);
+  });
+});
+
 test('ecobot demo: manual — sapu nyala/mati, kecepatan sapu, angkat/turunkan sapu', async () => {
   await run('ecobot', {}, async ({ page }) => {
     await spySend(page, 'ecobot');

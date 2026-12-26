@@ -105,7 +105,7 @@ function variant(name, file, pairs) {
   return compile(name, p);
 }
 
-let binFG, binEB, binFGv, binEBt, binFG4;
+let binFG, binEB, binFGv, binEBt, binFG4, binEBs;
 before(() => {
   // rangkaian lengkap di panduan: 3 sensor api, 1 MQ-2, pompa aktif-HIGH (bawaan), baterai 2 sel seri,
   // menyala langsung dalam mode otomatis
@@ -132,6 +132,11 @@ before(() => {
   binFG4 = compile('fireguard', path.join(root, 'firmware/fireguard_uno/fireguard_uno.ino'));
   // sketch bawaan = robot tim: sapu lewat relay aktif-LOW, baterai 4 sel seri lewat buck
   binEBt = compile('ecobot', path.join(root, 'firmware/ecobot_uno/ecobot_uno.ino'));
+  // robot sapu sederhana: hanya sensor Depan, kabel motor kiri/kanan tertukar
+  binEBs = variant('ecobot_simple', 'firmware/ecobot_uno/ecobot_uno.ino', [
+    ['{ 1,    1,         1,         1,   1,    1 }', '{ 1,    0,         0,         0,   0,    0 }'],
+    ['#define SWAP_SIDES      0', '#define SWAP_SIDES      1'],
+  ]);
 });
 
 // ====================================================================
@@ -802,6 +807,29 @@ test('EcoBot sapu manual: DRV, dead-man, dan pengaman tabrakan depan (termasuk s
   await h.t(1500);
   await h.send('DRV 0 100'); await h.t(100);
   assert.deepEqual(await ebMotors(h), { l: 0, r: 0 }, 'maju diblokir: ada benda 5 cm di serong kanan depan');
+});
+
+test('EcoBot sederhana: sensor yang tidak dipasang (US_ON 0) tidak dianggap lepas, mode otomatis tetap menyapu; SWAP_SIDES menukar channel', async () => {
+  const h = mk(binEBs);
+  await ebBoot(h, { depan: 0 });
+  for (const k of ['kidepan', 'kadepan', 'kiri', 'kanan', 'wadah']) await h.float(EB.E[k]);   // pin Echo kosong
+  await h.t(2500);
+  assert.deepEqual(h.infos[0].usOn, [1, 0, 0, 0, 0, 0]);
+  assert.deepEqual(h.tel().ue, [0, 0, 0, 0, 0, 0], 'sensor yang tidak dipasang bukan "kabel lepas"');
+  assert.deepEqual(h.tel().d, [-1, -1, -1, -1, -1, -1]);
+  assert.ok(!h.notes.some((l) => /Kabel Echo lepas/.test(l)), h.notes.join('\n'));
+
+  await h.send('MODE M');
+  await h.send('DRV 60 0'); await h.t(50);
+  const m = await ebMotors(h);                    // channel A (pin IN1/IN2/ENA) sekarang = roda kanan
+  assert.ok(m.l < 0 && m.r > 0, `putar kanan: channel A mundur, channel B maju (${JSON.stringify(m)})`);
+  await h.send('STOP'); await h.t(50);
+
+  await h.send('MODE A'); await h.t(1500);
+  assert.equal(h.tel().st, 'sweep', 'tetap menyapu dengan sensor Depan saja');
+  await h.echo(EB.E.depan, 15);                   // rintangan di depan
+  await h.t(800);
+  assert.equal(h.tel().st, 'avoid');
 });
 
 test('EcoBot sapu otomatis: sapu turun dulu, baru berputar, lalu maju pelan', async () => {

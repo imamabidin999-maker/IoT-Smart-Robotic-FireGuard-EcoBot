@@ -278,6 +278,11 @@ female–female). Trig dan Echo ke Uno (female–male):
 | Kanan | D12 | A4 |
 | Wadah | D2 | D13 |
 
+**Tidak memasang keenam sensor?** Robot sapu sederhana cukup sensor Depan saja, atau Depan + Kiri-depan +
+Kanan-depan. Tandai sensor yang tidak dipasang di `US_ON` pada `ecobot_uno.ino` (misalnya `{ 1, 1, 1, 0, 0, 0 }`)
+lalu upload. Sensor yang `0` tidak dianggap kabel lepas, mode otomatis tetap jalan, dan dashboard menulis
+**Tidak dipasang** di kartunya. Sensor Depan wajib dipasang.
+
 Satu pin Trig memang dipakai dua sensor (dicabang dengan kabel Y, atau dua kaki kabel dipelintir lalu
 diselotip). Ini sengaja karena pin Uno habis. Butuh 12 pin daya (6 V + 6 G): pakai baris di sisi kiri papan
 ekstensi, atau ukur dulu sisi kanan seperti langkah 2.
