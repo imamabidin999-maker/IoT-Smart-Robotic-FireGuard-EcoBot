@@ -59,6 +59,7 @@
 #include <ArduinoOTA.h>
 #include <ArduinoJson.h>
 #include "ota_core.h"
+#include "robot_name.h"
 
 #if USE_MQTT
   #include <PubSubClient.h>
@@ -69,27 +70,6 @@
 // versi yang sama seperti di manifest.
 #define FW_PRODUCT ROBOT_NAME "-bridge"
 const char FW_ID[] = "FWID:" FW_PRODUCT ":" FW_VERSION ";";
-
-// ------------------------------------------------------------------
-//  Nama robot
-// ------------------------------------------------------------------
-constexpr bool sameStr(const char* a, const char* b) {
-  return *a == *b && (*a == '\0' || sameStr(a + 1, b + 1));
-}
-// ROBOT_NAME "auto": jenis robot dibaca dari pesan info Uno saat ESP menyala (lihat detectRobot()).
-// Firmware-nya tetap satu, bernama "auto-bridge", jadi bisa dipindah ke robot mana saja.
-static constexpr bool ROBOT_AUTO = sameStr(ROBOT_NAME, "auto");
-#if defined(ESP8266)
-static_assert(!ROBOT_AUTO, "ROBOT_NAME \"auto\" hanya untuk ESP32. Di ESP8266 isi \"fireguard\" atau \"ecobot\".");
-#endif
-static_assert(ROBOT_AUTO || sameStr(ROBOT_NAME, "fireguard") || sameStr(ROBOT_NAME, "ecobot"),
-              "ROBOT_NAME harus \"fireguard\", \"ecobot\", atau \"auto\"");
-
-// nama robot yang sedang dipakai: ROBOT_NAME, atau hasil deteksi kalau ROBOT_NAME "auto"
-static char robotName[12] = ROBOT_NAME;
-
-// nama di jaringan (<nama>.local, port jaringan Arduino IDE). Bawaannya sama dengan nama robot.
-static const char* hostName() { return sameStr(NET_HOSTNAME, ROBOT_NAME) ? robotName : NET_HOSTNAME; }
 
 #if PARAM_API_WASPADA && PARAM_API_BAHAYA && (PARAM_API_WASPADA <= PARAM_API_BAHAYA)
   #error "PARAM_API_WASPADA harus lebih besar dari PARAM_API_BAHAYA (sensor api: nilai kecil = api)"
@@ -122,6 +102,15 @@ static PubSubClient mqtt(netClient);
 static String topicCmd, topicTel, topicStatus;
 static unsigned long lastMqttTry = 0;
 #endif
+
+// ------------------------------------------------------------------
+//  Nama robot (ROBOT_AUTO ada di robot_name.h)
+// ------------------------------------------------------------------
+// nama robot yang sedang dipakai: ROBOT_NAME, atau hasil deteksi kalau ROBOT_NAME "auto"
+static char robotName[12] = ROBOT_NAME;
+
+// nama di jaringan (<nama>.local, port jaringan Arduino IDE). Bawaannya sama dengan nama robot.
+static const char* hostName() { return sameStr(NET_HOSTNAME, ROBOT_NAME) ? robotName : NET_HOSTNAME; }
 
 // ------------------------------------------------------------------
 //  Pembantu
