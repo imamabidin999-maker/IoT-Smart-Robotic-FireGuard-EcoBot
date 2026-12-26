@@ -140,6 +140,12 @@ before(() => {
 // ====================================================================
 const FG = { ENA: 5, ENB: 6, IN1: 7, IN2: 8, IN3: 9, IN4: 10, PUMP: 4, NOZ: 11, FL: [14, 15, 16], GAS: [17, 18] };
 
+const FG_WIRING = (() => {
+  const src = fs.readFileSync(path.join(root, 'firmware/fireguard_uno/fireguard_uno.ino'), 'utf8');
+  const def = (k) => Number(new RegExp(`#define ${k}\\s+(\\d+)`).exec(src)[1]);
+  return { swap: def('SWAP_SIDES') === 1, invL: def('INVERT_LEFT') === 1, invR: def('INVERT_RIGHT') === 1 };
+})();
+
 async function fgMotors(h) {
   const side = async (a, b, en) => {
     const pa = await h.q('QP', a), pb = await h.q('QP', b), pw = await h.q('QW', en);
@@ -147,7 +153,11 @@ async function fgMotors(h) {
     if (!pa && pb) return -pw;
     return 0;
   };
-  return { l: await side(FG.IN1, FG.IN2, FG.ENA), r: await side(FG.IN3, FG.IN4, FG.ENB) };
+  // nilai roda kiri/kanan seperti yang diminta firmware (SWAP_SIDES dan INVERT_* di sketch dibalik lagi)
+  const a = await side(FG.IN1, FG.IN2, FG.ENA), b = await side(FG.IN3, FG.IN4, FG.ENB);
+  const l = FG_WIRING.swap ? b : a, r = FG_WIRING.swap ? a : b;
+  const sign = (v, inv) => (inv && v ? -v : v);
+  return { l: sign(l, FG_WIRING.invL), r: sign(r, FG_WIRING.invR) };
 }
 
 async function fgBoot(h, flame = 950, gas = 150) {

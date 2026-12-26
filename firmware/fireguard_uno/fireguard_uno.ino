@@ -39,7 +39,7 @@ static const uint8_t FLAME_PINS[3] = { A0, A1, A2 };
 // Sensor gas MQ-2 (output analog AO)
 static const uint8_t GAS_PINS[2]   = { A3, A4 };
 
-// L298N. Sisi kiri = channel A (OUT1/OUT2), sisi kanan = channel B (OUT3/OUT4).
+// L298N. Bawaan: sisi kiri = channel A (OUT1/OUT2), sisi kanan = channel B (OUT3/OUT4).
 // Dua motor di tiap sisi dipasang paralel ke channel yang sama.
 #define PIN_ENA         5      // PWM
 #define PIN_IN1         7
@@ -47,8 +47,11 @@ static const uint8_t GAS_PINS[2]   = { A3, A4 };
 #define PIN_ENB         6      // PWM
 #define PIN_IN3         9
 #define PIN_IN4         10
+// 1 = kabel motor kebalik sisi: motor KANAN di channel A (OUT1/OUT2), motor KIRI di channel B (OUT3/OUT4).
+// Robot tim memakai 1. Tanda: pencet belok kiri, robot malah belok kanan.
+#define SWAP_SIDES      1
 #define INVERT_LEFT     0      // ganti 1 kalau roda kiri berputar terbalik
-#define INVERT_RIGHT    0      // ganti 1 kalau roda kanan berputar terbalik
+#define INVERT_RIGHT    1      // ganti 1 kalau roda kanan berputar terbalik (robot tim: 1)
 
 // ---- nozzle ----
 // 0 = tanpa servo (robot tim): selang/nozzle dipasang mati menghadap lurus ke depan. Di mode Otomatis
@@ -287,8 +290,13 @@ static void motorSet(int left, int right) {
   outL = left; outR = right;
   if (INVERT_LEFT)  left  = -left;
   if (INVERT_RIGHT) right = -right;
+#if SWAP_SIDES
+  driveSide(left,  PIN_IN3, PIN_IN4, PIN_ENB);
+  driveSide(right, PIN_IN1, PIN_IN2, PIN_ENA);
+#else
   driveSide(left,  PIN_IN1, PIN_IN2, PIN_ENA);
   driveSide(right, PIN_IN3, PIN_IN4, PIN_ENB);
+#endif
 }
 
 static void motorStop() { motorSet(0, 0); }

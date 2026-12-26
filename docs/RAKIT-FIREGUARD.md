@@ -195,6 +195,8 @@ Baterai 2S (−) ────────────┴── GND semua modul (
    - Ketik `DRV 60 0`. Robot harus berputar ke **kanan**: roda kiri maju, roda kanan mundur.
    - Roda berputar terbalik? Tukar dua kabel motor di OUT sisi itu, atau ubah `INVERT_LEFT` / `INVERT_RIGHT`
      jadi `1` lalu upload ulang.
+   - Robot berputar ke **kiri** saat `DRV 60 0`? Kabel motor kiri dan kanan tertukar di L298N. Ubah `SWAP_SIDES`
+     (`0` jadi `1`, atau sebaliknya). Robot tim memakai `SWAP_SIDES 1` dan `INVERT_RIGHT 1`.
    - Ketik `SPD 90` lalu `DRV 0 60` lagi. Roda harus lebih pelan. Kalau tetap kencang, jumper ENA/ENB belum dicabut.
 
 ---
