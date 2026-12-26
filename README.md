@@ -136,7 +136,7 @@ Beberapa hal di daftar komponen tidak sepenuhnya jelas bagi saya. Ini yang saya 
 | Motor sapu EcoBot | **modul relay aktif-LOW** di D3, COM dari buck 5 V (robot tim) | `BRUSH_ACTIVE_HIGH 1` untuk relay aktif-HIGH. TIP120/MOSFET: `BRUSH_USE_PWM 1`, kecepatan sapu bisa diatur |
 | Servo EcoBot | 1 mini servo untuk mengangkat / menurunkan sapu | `LIFT_DOWN_ANGLE`, `LIFT_UP_ANGLE` |
 | 6 ultrasonik EcoBot | Depan, Kiri-depan, Kanan-depan, Kiri, Kanan, **Wadah** (mengukur isi wadah) | urutan & pin di `docs/WIRING.md` |
-| Pompa FireGuard | pompa celup mini 3–6 V lewat modul relay di D4 | `PIN_PUMP`, `PUMP_ACTIVE_HIGH` (bawaan `0` untuk relay aktif-LOW; `1` untuk MOSFET/relay aktif-HIGH) |
+| Pompa FireGuard | pompa celup mini 3–6 V lewat modul relay di D4 | `PIN_PUMP`, `PUMP_ACTIVE_HIGH` (bawaan `1` untuk relay aktif-HIGH robot tim dan MOSFET; `0` untuk relay aktif-LOW) |
 | Baterai | kedua robot: 4 sel 18650 seri (14,8 V), semua modul 5 V lewat buck, `BAT_CELLS 4` | `BAT_CELLS 2` di sketch robot dan `tes_motor` kalau memakai 2 sel seri; satu sel tidak cukup untuk L298N dan Uno |
 | Mode saat menyala | **Manual** di kedua robot (tidak langsung jalan sendiri). Otomatis dinyalakan dari dashboard | FireGuard: `BOOT_MODE_AUTO 1`. EcoBot: `setup()` di sketch |
 | ESP32 EcoBot | sketch bridge yang sama dengan FireGuard | `#define ROBOT_NAME "ecobot"` di `secrets.h`, atau `"auto"` kalau satu ESP32 dipakai bergantian di dua robot |
@@ -213,9 +213,9 @@ python3 -m unittest discover -s tools/ota -p "test_*.py"
 | Kartu sensor menulis *Kabel lepas* | kabel AO sensor itu lepas atau salah pin. Uno mengabaikannya sampai dipasang lagi |
 | Update firmware ESP ditahan / gagal / dikembalikan | baca pesan di kartu *Update Firmware ESP*, lalu tabel *Kalau macet* di [docs/OTA.md](docs/OTA.md) |
 | Roda berputar terbalik | `INVERT_LEFT` / `INVERT_RIGHT` di sketch |
-| Pompa menyala saat seharusnya mati | `PUMP_ACTIVE_HIGH 0` (modul relay aktif-LOW) |
+| Pompa menyala saat seharusnya mati | `PUMP_ACTIVE_HIGH` terbalik: LED relay menyala saat Uno baru menyala? ganti ke nilai sebaliknya |
 | Slider kecepatan tidak berpengaruh, motor selalu kencang | jumper ENA/ENB di L298N belum dicabut |
-| Relay sapu/pompa langsung menyala saat robot dinyalakan | relay aktif-LOW: `BRUSH_ACTIVE_HIGH 0` / `PUMP_ACTIVE_HIGH 0`; untuk sapu, `BRUSH_USE_PWM` juga harus `0` |
+| Relay sapu/pompa langsung menyala saat robot dinyalakan | relay terbalik: ganti `BRUSH_ACTIVE_HIGH` / `PUMP_ACTIVE_HIGH` ke nilai sebaliknya; untuk sapu, `BRUSH_USE_PWM` juga harus `0` |
 | Relay klik tapi motor sapu/pompa diam | beban harus di terminal NO (bukan NC), dan COM diberi daya |
 | Uno restart saat sapu/pompa mulai berputar | pasang dioda flyback di motor sapu/pompa; kalau pakai transistor/MOSFET, naikkan `BRUSH_RAMP_MS` |
 | Motor berdengung tapi tidak jalan | naikkan `MIN_PWM`, atau baterai kurang kuat |

@@ -299,12 +299,13 @@ Kerjakan dua tahap: relay dulu tanpa pompa, baru pompanya.
 1. Modul relay: **VCC ← 5 V buck**, **GND ← GND bersama**, **IN ← D4**. Belum ada buck? VCC relay boleh dari
    pin V papan ekstensi, karena koil relay cuma memakan ±70 mA.
 2. Banyak modul relay 1 kanal (terutama yang memakai optocoupler) **aktif-LOW**: relay menyala kalau IN diberi
-   LOW. Sketch bawaan sudah `PUMP_ACTIVE_HIGH 0` untuk modul seperti itu. Kalau modul Anda punya
+   LOW, dan modul seperti itu butuh `PUMP_ACTIVE_HIGH 0`. Sketch bawaan memakai `1`, karena relay robot tim
+   ternyata aktif-HIGH (LED relay menyala saat pompa seharusnya mati). Kalau modul Anda punya
    jumper pilihan **H/L**, pasang di **L**. Modul biru tanpa optocoupler (relay SONGLE SRD-05VDC-SL-C, pin
    IN/GND/VCC) dijual dalam versi LOW dan HIGH yang bentuknya hampir sama. Cara cepat mengeceknya: VCC ke 5V
    dan GND ke GND Uno (Uno cukup dari USB laptop), IN belum ke mana-mana, lalu tempelkan ujung kabel IN ke pin
-   GND Uno yang lain. Kalau relay berbunyi klik, modulnya aktif-LOW (`0`, nilai bawaan). Kalau diam, modulnya
-   aktif-HIGH: ubah jadi `1` lalu upload. Langkah 3 akan memastikannya.
+   GND Uno yang lain. Kalau relay berbunyi klik, modulnya aktif-LOW: ubah jadi `0` lalu upload. Kalau diam, modulnya
+   aktif-HIGH (`1`, nilai bawaan). Langkah 3 akan memastikannya.
 3. Nyalakan robot. **LED relay harus mati dan tidak ada bunyi klik.** Kalau relay langsung menyala, berarti
    pengaturan tadi terbalik: ganti `PUMP_ACTIVE_HIGH` ke nilai sebaliknya dan upload ulang.
 4. Ketik `MODE M`, lalu `PUMP 1`. Relay harus berbunyi klik (menyala), lalu ±0,6 detik kemudian klik lagi

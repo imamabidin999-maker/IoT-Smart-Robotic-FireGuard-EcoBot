@@ -61,7 +61,8 @@ static const uint8_t GAS_PINS[2]   = { A3, A4 };
 #define USE_NOZZLE      0
 #define PIN_NOZZLE      11     // sinyal servo nozzle (hanya kalau USE_NOZZLE 1)
 #define PIN_PUMP        4      // ke IN modul relay / basis TIP120 lewat 1 kΩ / SIG modul MOSFET (BUKAN langsung ke pompa)
-#define PUMP_ACTIVE_HIGH 0     // 0 = relay aktif-LOW (relay SONGLE 1 kanal). Modul MOSFET/relay aktif-HIGH -> 1
+#define PUMP_ACTIVE_HIGH 1     // 1 = relay aktif-HIGH (relay robot tim), juga modul MOSFET. Relay aktif-LOW -> 0
+                               // Cek: saat Uno baru menyala LED relay harus MATI. Kalau menyala, balik nilainya.
 
 // ---- baterai ----
 // Jumlah sel 18650 yang disusun SERI: 4 (14,8 V, wajib lewat buck untuk modul 5 V) atau 2 (7,4 V).

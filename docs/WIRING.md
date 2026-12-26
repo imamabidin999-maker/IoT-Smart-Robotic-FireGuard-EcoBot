@@ -110,13 +110,13 @@ pompa (−) ──► GND bersama
 Dioda 1N4007 melintang di pompa: sisi bergaris (katoda) ke (+)
 ```
 
-- Banyak modul relay 1 kanal (terutama yang memakai optocoupler) **aktif-LOW**. Sketch FireGuard bawaan sudah
-  `PUMP_ACTIVE_HIGH 0` untuk modul seperti itu; modul aktif-HIGH pakai `1`.
+- Banyak modul relay 1 kanal (terutama yang memakai optocoupler) **aktif-LOW** dan butuh `PUMP_ACTIVE_HIGH 0`.
+  Sketch FireGuard bawaan memakai `1` (modul aktif-HIGH, seperti relay robot tim).
   Cara mengeceknya: begitu Uno menyala, LED relay harus mati. Kalau menyala, nilainya terbalik.
 - Pompa di **NO**, bukan NC, supaya pompa mati selama relay tidak aktif.
 - Pompa yang berputar kering cepat rusak. Pastikan terendam air sebelum diuji.
 - Bisa juga memakai transistor TIP120 atau modul MOSFET dengan wiring seperti motor sapu EcoBot (bagian 4),
-  cukup ganti D3 dengan D4. Untuk keduanya `PUMP_ACTIVE_HIGH` diubah jadi `1`.
+  cukup ganti D3 dengan D4. Untuk keduanya `PUMP_ACTIVE_HIGH` tetap `1`.
 - Pompa bisa diganti kipas (motor DC + baling-baling) di relay yang sama. Kipas cukup untuk api kecil seperti lilin.
 
 ### Sensor api dan gas
