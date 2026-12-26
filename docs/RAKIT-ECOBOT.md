@@ -13,6 +13,14 @@ urutannya terbalik, buck belum diatur, relay tanpa VCC, baterai habis) sudah dim
 supaya tidak terulang. Sketch `ecobot_uno.ino` dari GitHub juga sudah diisi sesuai rangkaian ini, jadi
 tinggal di-upload.
 
+**Versi sederhana (bawaan sketch sekarang, robot tim):** sikat roller digerakkan satu motor TT yang
+disambung **langsung ke OUT buck 5 V** (selalu berputar selama robot menyala, `BRUSH_CTRL 0`), tanpa relay
+dan tanpa servo pengangkat (`USE_LIFT 0`), dengan **3 sensor depan saja**: Depan (Trig D2, Echo A0),
+Kiri-depan (Trig D4, Echo A1), Kanan-depan (Trig **D3**, Echo A2), `US_ON { 1, 1, 1, 0, 0, 0 }`. Untuk versi
+ini, langkah 4 (relay) dan 5 (servo) dilewati, dan di langkah 6 hanya tiga sensor itu yang dipasang. Tombol
+sapu dan angkat sapu otomatis tidak tampil di dashboard. Rangkaian lengkap di bawah tetap bisa dipakai:
+ubah `BRUSH_CTRL` dan `USE_LIFT` jadi `1`, `US_ON` semua `1`, dan `US_TRIG` jadi `{ 2, 4, 4, 12, 12, 2 }`.
+
 ---
 
 ## 0. Siapkan komponen dan alat

@@ -20,11 +20,19 @@
   Pengukuran tetap satu sensor per satu waktu (lihat usStep), jadi hasilnya tidak tercampur.
 
   Semua yang mungkin perlu Anda ubah ada di bagian KONFIGURASI paling atas. Nilai bawaannya
-  sudah cocok dengan robot tim: 6 sensor ultrasonik, sapu lewat modul relay aktif-LOW,
-  4 baterai seri lewat buck.
+  sudah cocok dengan robot tim (versi sederhana): 3 sensor ultrasonik di depan, motor sapu
+  disambung langsung ke 5 V buck (selalu berputar), tanpa servo pengangkat, 4 baterai seri lewat buck.
+  Rancangan lengkap (6 sensor, sapu lewat relay, servo pengangkat): BRUSH_CTRL 1, USE_LIFT 1,
+  US_ON semua 1, dan US_TRIG { 2, 4, 4, 12, 12, 2 }.
 */
 
+// ---- servo pengangkat sapu ----
+// 0 = tanpa servo: sapu dipasang mati menyentuh lantai (robot tim). 1 = servo di PIN_LIFT.
+// Ditaruh di sini karena menentukan apakah library Servo dipakai.
+#define USE_LIFT        0
+#if USE_LIFT
 #include <Servo.h>
+#endif
 
 // ==================================================================
 //  KONFIGURASI
@@ -47,6 +55,10 @@
 #define INVERT_RIGHT    0      // ganti 1 kalau roda kanan berputar terbalik
 
 // ---- motor sapu (sikat berputar) ----
+// 1 = Uno menyalakan/mematikan sapu lewat relay, transistor, atau MOSFET di PIN_BRUSH.
+// 0 = motor sapu disambung langsung ke OUT buck 5 V, jadi selalu berputar selama robot menyala
+//     (robot tim). Uno tidak memakai PIN_BRUSH sama sekali, dan tombol sapu di dashboard disembunyikan.
+#define BRUSH_CTRL      0
 #define PIN_BRUSH       3      // ke IN modul relay / basis TIP120 (lewat 1 kΩ) / SIG modul MOSFET
 #define BRUSH_USE_PWM   0      // 0 = modul relay (hanya nyala/mati). 1 = transistor atau MOSFET (kecepatan bisa diatur)
 #define BRUSH_ACTIVE_HIGH 0    // hanya untuk relay: 0 = aktif-LOW (relay SONGLE 1 kanal). Relay aktif-HIGH -> 1
@@ -54,7 +66,7 @@
 #define BRUSH_AUTO_PCT  70     // kecepatan sapu di mode otomatis (transistor/MOSFET): 70% dari 2 sel ±5,9 V, aman untuk motor 3-6 V
 #define BRUSH_RAMP_MS   600UL  // dari 0 ke 100% dinaikkan pelan-pelan, supaya lonjakan arus tidak me-reset Uno
 
-// ---- servo pengangkat sapu ----
+// ---- posisi servo pengangkat (hanya kalau USE_LIFT 1) ----
 #define PIN_LIFT        11
 #define LIFT_DOWN_ANGLE 20     // sapu menyentuh lantai (sesuaikan dengan robot Anda)
 #define LIFT_UP_ANGLE   80     // sapu terangkat
@@ -62,7 +74,12 @@
 // ---- ultrasonik: 3 pin TRIG dipakai berpasangan, 6 pin ECHO terpisah ----
 // indeks sensor: 0 Depan, 1 Kiri-depan, 2 Kanan-depan, 3 Kiri, 4 Kanan, 5 Wadah
 #define US_COUNT        6
-static const uint8_t US_TRIG[US_COUNT] = { 2, 4, 4, 12, 12, 2 };
+// Robot tim: Kanan-depan memakai Trig D3 sendiri (D3 bebas karena BRUSH_CTRL 0).
+// Rancangan 6 sensor: { 2, 4, 4, 12, 12, 2 } (Trig dipakai berpasangan karena pin Uno habis).
+static constexpr uint8_t US_TRIG[US_COUNT] = { 2, 4, 3, 12, 12, 2 };
+static_assert(!BRUSH_CTRL || (US_TRIG[0] != PIN_BRUSH && US_TRIG[1] != PIN_BRUSH && US_TRIG[2] != PIN_BRUSH &&
+                              US_TRIG[3] != PIN_BRUSH && US_TRIG[4] != PIN_BRUSH && US_TRIG[5] != PIN_BRUSH),
+              "PIN_BRUSH dipakai juga sebagai Trig ultrasonik. Dengan BRUSH_CTRL 1, pakai US_TRIG { 2, 4, 4, 12, 12, 2 }");
 static const uint8_t US_ECHO[US_COUNT] = { A0, A1, A2, A3, A4, 13 };
 #define US_DEPAN        0
 #define US_KIDEPAN      1
@@ -72,10 +89,10 @@ static const uint8_t US_ECHO[US_COUNT] = { A0, A1, A2, A3, A4, 13 };
 #define US_WADAH        5
 // Sensor mana yang benar-benar dipasang: 1 = dipasang, 0 = tidak. Urutan sama seperti di atas:
 //                                  Depan Kiri-depan Kanan-depan Kiri Kanan Wadah
-static const uint8_t US_ON[US_COUNT] = { 1,    1,         1,         1,   1,    1 };
+static const uint8_t US_ON[US_COUNT] = { 1,    1,         1,         0,   0,    0 };
 // Sensor yang 0 tidak diukur dan tidak dianggap "kabel lepas", jadi mode otomatis tetap jalan.
 // Minimal sensor Depan harus dipasang. Contoh robot sapu sederhana dengan 3 sensor depan saja:
-//   { 1, 1, 1, 0, 0, 0 }      Tanpa sensor Wadah, kapasitas wadah di dashboard tidak ditampilkan.
+//   { 1, 1, 1, 0, 0, 0 }  (robot tim). Tanpa sensor Wadah, kapasitas wadah di dashboard tidak ditampilkan.
 
 // ---- baterai ----
 // Jumlah sel 18650 yang disusun SERI: 4 (14,8 V, wajib lewat buck untuk modul 5 V) atau 2 (7,4 V).
@@ -201,7 +218,9 @@ static unsigned long brushOnMs = 0;  // total lama sapu berputar
 static unsigned long lastBrushAcc = 0;
 
 // pengangkat sapu
+#if USE_LIFT
 static Servo liftServo;
+#endif
 static bool  liftUpCmd = true;       // posisi istirahat: sapu terangkat
 static int   liftCur = LIFT_UP_ANGLE;
 static int   liftTarget = LIFT_UP_ANGLE;
@@ -329,7 +348,9 @@ static void brushSet(int pct) {
 }
 
 static void brushWrite(int pct) {
-#if BRUSH_USE_PWM
+#if !BRUSH_CTRL
+  (void)pct;                         // sapu langsung ke 5 V: tidak ada yang perlu ditulis
+#elif BRUSH_USE_PWM
   // persen memakai skala 2 sel, sama seperti roda
   analogWrite(PIN_BRUSH, (int)((long)pct * 255L * 2L / 100L / BAT_CELLS));
 #else
@@ -371,7 +392,11 @@ static void servoUpdate(unsigned long now) {
   lastServoStep = now;
   if (liftCur < liftTarget)      liftCur = min(liftCur + SERVO_STEP_DEG, liftTarget);
   else if (liftCur > liftTarget) liftCur = max(liftCur - SERVO_STEP_DEG, liftTarget);
+#if USE_LIFT
   liftServo.write(liftCur);
+#else
+  liftCur = liftTarget;              // tanpa servo: sapu dianggap langsung di posisinya
+#endif
 }
 
 // ==================================================================
@@ -638,8 +663,10 @@ static void sendInfo() {
   Serial.print(obstCm);          Serial.print(F(",\"diag\":"));
   Serial.print(diagCm);          Serial.print(F("},\"lift\":{\"up\":"));
   Serial.print(LIFT_UP_ANGLE);   Serial.print(F(",\"down\":"));
-  Serial.print(LIFT_DOWN_ANGLE); Serial.print(F("},\"brush\":{\"pwm\":"));
-  Serial.print(BRUSH_USE_PWM);   Serial.print(F(",\"min\":"));
+  Serial.print(LIFT_DOWN_ANGLE); Serial.print(F(",\"on\":"));
+  Serial.print(USE_LIFT);        Serial.print(F("},\"brush\":{\"ctrl\":"));
+  Serial.print(BRUSH_CTRL);      Serial.print(F(",\"pwm\":"));
+  Serial.print(BRUSH_CTRL && BRUSH_USE_PWM ? 1 : 0);   Serial.print(F(",\"min\":"));
   Serial.print(BRUSH_MIN_PCT);   Serial.print(F(",\"auto\":"));
   Serial.print(BRUSH_AUTO_PCT);  Serial.print(F("},\"spd\":{\"turn\":"));
   Serial.print(turnPwm);         Serial.print(F(",\"fwd\":"));
@@ -791,8 +818,10 @@ static void readSerial(unsigned long now) {
 void setup() {
   pinMode(PIN_ENA, OUTPUT); pinMode(PIN_IN1, OUTPUT); pinMode(PIN_IN2, OUTPUT);
   pinMode(PIN_ENB, OUTPUT); pinMode(PIN_IN3, OUTPUT); pinMode(PIN_IN4, OUTPUT);
+#if BRUSH_CTRL
   brushWrite(0);                       // sapu harus mati dulu sebelum apa pun (ditulis sebelum pin jadi OUTPUT,
   pinMode(PIN_BRUSH, OUTPUT);          // supaya relay aktif-LOW tidak sempat menyala sesaat)
+#endif
   motorStop();
 
   for (uint8_t i = 0; i < US_COUNT; i++) {
@@ -806,8 +835,10 @@ void setup() {
     for (uint8_t k = 0; k < 3; k++) usHist[i][k] = -1;
   }
 
+#if USE_LIFT
   liftServo.attach(PIN_LIFT);
   liftServo.write(liftCur);
+#endif
 
   Serial.begin(SERIAL_BAUD);
   randomSeed((unsigned long)analogRead(PIN_BATTERY) * 31UL + micros());

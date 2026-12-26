@@ -105,7 +105,7 @@ function variant(name, file, pairs) {
   return compile(name, p);
 }
 
-let binFG, binEB, binFGv, binEBt, binFG4, binEBs;
+let binFG, binEB, binFGv, binEBt, binFG4, binEBs, binEBd;
 before(() => {
   // rangkaian lengkap di panduan: 3 sensor api, 1 MQ-2, pompa aktif-HIGH (bawaan), baterai 2 sel seri,
   // menyala langsung dalam mode otomatis
@@ -118,6 +118,10 @@ before(() => {
   ]);
   // rancangan awal di panduan: sapu lewat transistor/MOSFET (PWM), baterai 2 sel seri
   binEB = variant('ecobot_ref', 'firmware/ecobot_uno/ecobot_uno.ino', [
+    ['#define BRUSH_CTRL      0', '#define BRUSH_CTRL      1'],
+    ['#define USE_LIFT        0', '#define USE_LIFT        1'],
+    ['{ 1,    1,         1,         0,   0,    0 }', '{ 1,    1,         1,         1,   1,    1 }'],
+    ['{ 2, 4, 3, 12, 12, 2 }', '{ 2, 4, 4, 12, 12, 2 }'],
     ['#define BRUSH_USE_PWM   0', '#define BRUSH_USE_PWM   1'],
     ['#define BRUSH_ACTIVE_HIGH 0', '#define BRUSH_ACTIVE_HIGH 1'],
     ['#define BAT_CELLS       4', '#define BAT_CELLS       2'],
@@ -131,10 +135,18 @@ before(() => {
   // sketch bawaan = robot tim: 2 sensor api, 2 MQ-2, relay aktif-HIGH, baterai 4 sel seri lewat buck
   binFG4 = compile('fireguard', path.join(root, 'firmware/fireguard_uno/fireguard_uno.ino'));
   // sketch bawaan = robot tim: sapu lewat relay aktif-LOW, baterai 4 sel seri lewat buck
-  binEBt = compile('ecobot', path.join(root, 'firmware/ecobot_uno/ecobot_uno.ino'));
+  // rancangan lengkap robot tim sebelumnya: 6 sensor, sapu lewat relay aktif-LOW, servo pengangkat
+  binEBt = variant('ecobot_full', 'firmware/ecobot_uno/ecobot_uno.ino', [
+    ['#define BRUSH_CTRL      0', '#define BRUSH_CTRL      1'],
+    ['#define USE_LIFT        0', '#define USE_LIFT        1'],
+    ['{ 1,    1,         1,         0,   0,    0 }', '{ 1,    1,         1,         1,   1,    1 }'],
+    ['{ 2, 4, 3, 12, 12, 2 }', '{ 2, 4, 4, 12, 12, 2 }'],
+  ]);
+  // sketch bawaan = robot tim sekarang: 3 sensor depan, sapu langsung ke 5 V, tanpa servo
+  binEBd = compile('ecobot', path.join(root, 'firmware/ecobot_uno/ecobot_uno.ino'));
   // robot sapu sederhana: hanya sensor Depan, kabel motor kiri/kanan tertukar
   binEBs = variant('ecobot_simple', 'firmware/ecobot_uno/ecobot_uno.ino', [
-    ['{ 1,    1,         1,         1,   1,    1 }', '{ 1,    0,         0,         0,   0,    0 }'],
+    ['{ 1,    1,         1,         0,   0,    0 }', '{ 1,    0,         0,         0,   0,    0 }'],
     ['#define SWAP_SIDES      0', '#define SWAP_SIDES      1'],
   ]);
 });
@@ -599,8 +611,8 @@ test('EcoBot sapu: info & telemetri JSON valid, urutan sensor benar, posisi isti
   assert.deepEqual(info.us, ['Depan', 'Kiri-depan', 'Kanan-depan', 'Kiri', 'Kanan', 'Wadah']);
   assert.deepEqual(info.pins, ['A0', 'A1', 'A2', 'A3', 'A4', 'D13']);
   assert.deepEqual(info.th, { det: 50, near: 20, side: 10, binE: 20, binF: 4, obst: 22, diag: 18 });
-  assert.deepEqual(info.lift, { up: 80, down: 20 });
-  assert.deepEqual(info.brush, { pwm: 1, min: 35, auto: 70 });
+  assert.deepEqual(info.lift, { up: 80, down: 20, on: 1 });
+  assert.deepEqual(info.brush, { ctrl: 1, pwm: 1, min: 35, auto: 70 });
   assert.deepEqual(info.spd, { turn: 130, fwd: 110 });
   assert.equal(info.cfg, 1);
 
@@ -677,11 +689,11 @@ test('EcoBot sapu manual: servo pengangkat turun & naik bertahap', async () => {
   assert.equal(await liftAngle(h), 80);
 });
 
-test('EcoBot bawaan (robot tim): sapu lewat relay aktif-LOW hanya nyala/mati, 4 sel seri membagi dua PWM roda', async () => {
+test('EcoBot rancangan lengkap: sapu lewat relay aktif-LOW hanya nyala/mati, 4 sel seri membagi dua PWM roda', async () => {
   const h = mk(binEBt);
   await ebBoot(h);
   assert.equal(h.infos[0].fw, '2.2.0');
-  assert.deepEqual(h.infos[0].brush, { pwm: 0, min: 35, auto: 70 });
+  assert.deepEqual(h.infos[0].brush, { ctrl: 1, pwm: 0, min: 35, auto: 70 });
   assert.equal(await h.q('QP', EB.BRUSH), 1, 'relay aktif LOW: HIGH = mati saat menyala');
   await h.send('BRUSH 50'); await h.t(60);
   assert.equal(await h.q('QP', EB.BRUSH), 0, 'LOW = sapu menyala');
@@ -830,6 +842,30 @@ test('EcoBot sederhana: sensor yang tidak dipasang (US_ON 0) tidak dianggap lepa
   await h.echo(EB.E.depan, 15);                   // rintangan di depan
   await h.t(800);
   assert.equal(h.tel().st, 'avoid');
+});
+
+test('EcoBot bawaan (robot tim): 3 sensor depan, Trig Kanan-depan di D3, sapu langsung ke 5 V, tanpa servo', async () => {
+  const h = mk(binEBd);
+  await ebBoot(h, { depan: 0, kidepan: 0, kadepan: 0 });
+  for (const k of ['kiri', 'kanan', 'wadah']) await h.float(EB.E[k]);
+  await h.t(2500);
+  const info = h.infos[0];
+  assert.deepEqual(info.usOn, [1, 1, 1, 0, 0, 0]);
+  assert.equal(info.brush.ctrl, 0, 'dashboard menyembunyikan tombol sapu');
+  assert.equal(info.brush.pwm, 0);
+  assert.equal(info.lift.on, 0, 'dashboard menyembunyikan tombol angkat sapu');
+  assert.deepEqual(h.tel().ue, [0, 0, 0, 0, 0, 0]);
+  assert.equal(await h.q('QM', 3), 1, 'D3 = Trig sensor Kanan-depan (OUTPUT)');
+  assert.equal(await h.q('QP', 3), 0, 'D3 tidak ditahan HIGH oleh kode sapu');
+
+  await h.echo(EB.E.kadepan, 30); await h.t(600);
+  assert.equal(h.tel().d[2], 30, 'sensor Kanan-depan (Trig D3) mengukur');
+
+  await h.send('BRUSH 70'); await h.t(100);
+  assert.equal(await h.q('QP', 3), 0, 'perintah sapu tidak menyentuh D3');
+  await h.send('MODE A'); await h.t(300);
+  assert.equal(h.tel().st, 'sweep', 'tanpa servo: langsung menyapu, tidak menunggu sapu turun');
+  assert.deepEqual(await ebMotors(h), { l: 55, r: 55 }, 'maju pelan (SWEEP_PWM 110 dibagi dua untuk 4 sel)');
 });
 
 test('EcoBot sapu otomatis: sapu turun dulu, baru berputar, lalu maju pelan', async () => {

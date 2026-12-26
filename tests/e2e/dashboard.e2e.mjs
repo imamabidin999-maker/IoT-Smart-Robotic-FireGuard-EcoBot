@@ -564,6 +564,24 @@ test('ecobot: sensor yang tidak dipasang (usOn 0 di info) tampil "Tidak dipasang
   });
 });
 
+test('ecobot: sapu langsung ke 5 V (brush.ctrl 0) dan tanpa servo (lift.on 0) menyembunyikan tombolnya', async () => {
+  await run('ecobot', {}, async ({ page }) => {
+    await setManual(page);
+    assert.equal(await page.locator('#brushBtn').isVisible(), true);
+    await page.evaluate(() => {
+      const s = window.ecobot.link.sim;
+      s.emit(Object.assign(s.info(), { brush: { ctrl: 0, pwm: 0, min: 35, auto: 70 }, lift: { up: 80, down: 20, on: 0 } }));
+    });
+    await page.waitForSelector('#brushBtnRow', { state: 'hidden' });
+    for (const id of ['#brushBtn', '#liftBtn', '#liftRow', '#brushSpeedRow', '#brushRelayNote']) {
+      assert.equal(await page.locator(id).isVisible(), false, `${id} disembunyikan`);
+    }
+    assert.equal(await page.locator('#brushFixedNote').isVisible(), true);
+    await waitText(page, '#brushText', /SAPU SELALU BERPUTAR/);
+    assert.equal(await text(page, '#brushLabel'), 'Langsung ke 5 V');
+  });
+});
+
 test('ecobot demo: manual — sapu nyala/mati, kecepatan sapu, angkat/turunkan sapu', async () => {
   await run('ecobot', {}, async ({ page }) => {
     await spySend(page, 'ecobot');

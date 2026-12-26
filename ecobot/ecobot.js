@@ -41,7 +41,8 @@
   const el = {
     sensorList: $('sensorList'), sensorWarn: $('sensorWarn'),
     brushBox: $('brushBox'), brushText: $('brushText'), brushLabel: $('brushLabel'), liftLabel: $('liftLabel'),
-    brushBtn: $('brushBtn'), liftBtn: $('liftBtn'),
+    brushBtn: $('brushBtn'), liftBtn: $('liftBtn'), liftRow: $('liftRow'), brushBtnRow: $('brushBtnRow'),
+    brushFixedNote: $('brushFixedNote'),
     brushSpeed: $('brushSpeed'), brushSpeedValue: $('brushSpeedValue'), brushSpeedRow: $('brushSpeedRow'), brushRelayNote: $('brushRelayNote'),
     binValue: $('binLevelValue'), binFill: $('binFill'), binTrack: $('binTrack'),
     sweepTime: $('sweepTime'), binResetDemo: $('binResetDemo'), robotState: $('robotState'),
@@ -53,6 +54,8 @@
   let pins = DEFAULT_PINS.slice();
   let usOn = [1, 1, 1, 1, 1, 1];   // sensor yang dipasang (US_ON di sketch Uno)
   let brushPwm = true;                 // false = motor sapu lewat relay (hanya nyala/mati)
+  let brushCtrl = true;                // false = motor sapu langsung ke 5 V (selalu berputar, BRUSH_CTRL 0)
+  let hasLift = true;                  // false = tanpa servo pengangkat (USE_LIFT 0)
   let cards = [];
   let chart = null;
   let speedTimer = null;
@@ -289,6 +292,7 @@
       if (tel.st === 'sensor') { bStatus = 'danger'; bText = 'SENSOR DEPAN LEPAS'; }
       else if (tel.st === 'full') { bStatus = 'danger'; bText = 'WADAH PENUH'; }
       else if (tel.st === 'avoid') { bStatus = 'warn'; bText = 'MENGHINDAR RINTANGAN'; }
+      else if (!brushCtrl) { bStatus = 'ok'; bText = tel.m === 'A' ? 'MENYAPU' : 'SAPU SELALU BERPUTAR'; }
       else if (br > 0) { bStatus = 'ok'; bText = tel.m === 'A' ? 'MENYAPU' : 'SAPU BERPUTAR'; }
       else if (tel.m === 'A') { bStatus = 'ok'; bText = 'MENYIAPKAN SAPU'; }
       else { bStatus = 'off'; bText = 'SAPU MATI'; }
@@ -297,7 +301,7 @@
     setText(el.brushText, bText);
 
     if (alive && tel && typeof tel.la === 'number') {
-      setText(el.brushLabel, br > 0 ? `Berputar · ${br}%` : (bt > 0 ? `Mulai berputar…` : 'Mati'));
+      setText(el.brushLabel, !brushCtrl ? 'Langsung ke 5 V' : (br > 0 ? `Berputar · ${br}%` : (bt > 0 ? `Mulai berputar…` : 'Mati')));
       setText(el.liftLabel, `${tel.lf ? 'Terangkat' : 'Turun'} · ${tel.la}°`);
     } else {
       setText(el.brushLabel, '—');
@@ -312,8 +316,13 @@
     el.brushBtn.classList.toggle('active', manual && bt > 0);
     el.liftBtn.classList.toggle('active', !!(manual && !tel.lf));
     el.brushSpeed.disabled = !manual || !brushPwm;
-    el.brushSpeedRow.hidden = !brushPwm;
-    el.brushRelayNote.hidden = brushPwm;
+    el.brushSpeedRow.hidden = !brushPwm || !brushCtrl;
+    el.brushRelayNote.hidden = brushPwm || !brushCtrl;
+    el.brushFixedNote.hidden = brushCtrl;
+    el.brushBtn.hidden = !brushCtrl;
+    el.liftBtn.hidden = !hasLift;
+    el.liftRow.hidden = !hasLift;
+    el.brushBtnRow.hidden = !brushCtrl && !hasLift;
 
     // wadah (sensor Wadah yang lepas tidak bisa mengukur isi)
     const binLost = !usOn[5] || !!(alive && tel && tel.ue && UE_TEXT[tel.ue[5] | 0]);
@@ -365,8 +374,10 @@
       chart.o.thresholds = [{ y: th.det, label: 'terdeteksi' }, { y: th.near, label: 'dekat' }];
       chart.render();
     }
+    hasLift = !(info.lift && info.lift.on === 0);
     if (info.brush && typeof info.brush === 'object') {
       brushPwm = info.brush.pwm !== 0;
+      brushCtrl = info.brush.ctrl !== 0;
       const min = +info.brush.min;
       if (isFinite(min) && min > 0 && min < 100) {
         el.brushSpeed.min = String(min);

@@ -109,9 +109,9 @@
           </div>
 
           <div class="kv-row"><span>Sapu</span><span class="mono" id="brushLabel">—</span></div>
-          <div class="kv-row"><span>Posisi sapu</span><span class="mono" id="liftLabel">—</span></div>
+          <div class="kv-row" id="liftRow"><span>Posisi sapu</span><span class="mono" id="liftLabel">—</span></div>
 
-          <div class="btn-row btn-row-wrap">
+          <div class="btn-row btn-row-wrap" id="brushBtnRow">
             <button type="button" class="act-btn" id="brushBtn" disabled>Nyalakan Sapu</button>
             <button type="button" class="act-btn" id="liftBtn" disabled>Turunkan Sapu</button>
           </div>
@@ -121,6 +121,7 @@
             <input type="range" class="range" id="brushSpeed" min="35" max="100" step="5" value="70" disabled>
           </div>
           <div class="sensor-note" id="brushRelayNote" hidden>Motor sapu memakai relay: hanya bisa nyala/mati.</div>
+          <div class="sensor-note" id="brushFixedNote" hidden>Motor sapu disambung langsung ke 5 V: selalu berputar selama robot menyala.</div>
 
           <div class="divider"></div>
 
