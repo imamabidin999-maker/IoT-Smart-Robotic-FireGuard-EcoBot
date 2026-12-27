@@ -343,6 +343,9 @@ struct RobotSnap {
   // dari pesan "info"
   bool info = false;
   uint32_t infoAt = 0;
+  bool haveUsOn = false;      // EcoBot: Uno memberi tahu sensor ultrasonik mana yang dipasang (usOn)
+  uint8_t nUsOn = 0;
+  uint8_t usOn[8] = {0};
   char robot[16] = {0};
   char fw[16] = {0};
   bool cfg = false;           // Uno menerima perintah CFG
@@ -417,6 +420,9 @@ inline bool parseUnoLine(const char* line, RobotSnap& s, uint32_t now) {
   copyStr(s.robot, sizeof(s.robot), doc["robot"] | "");
   copyStr(s.fw, sizeof(s.fw), doc["fw"] | "");
   s.cfg = (doc["cfg"] | 0) != 0;
+  s.haveUsOn = !doc["usOn"].isNull();
+  memset(s.usOn, 0, sizeof(s.usOn));
+  s.nUsOn = readIntArray(doc["usOn"].as<JsonArrayConst>(), s.usOn, 8);
   JsonObjectConst th = doc["th"].as<JsonObjectConst>();
   s.haveTh = false;
   if (!th.isNull() && !th["fw"].isNull()) {            // FireGuard: ambang api & gas
@@ -528,7 +534,9 @@ inline int healthProblems(const RobotSnap& s, uint32_t now, const HealthInput& i
     }
     // EcoBot: sensor ke-6 menghadap ke dalam wadah sampah, jadi selalu ada permukaan yang terlihat.
     // Kalau sensor itu tidak membaca apa pun (-1), hampir pasti kabelnya lepas.
-    if (s.nDist >= 6 && s.dist[5] < 0 && !(s.haveUe && s.nUe >= 6 && s.ue[5])) {
+    // Sensor yang tidak dipasang (usOn = 0) memang selalu -1, jadi tidak dianggap rusak.
+    const bool wadahOn = !(s.haveUsOn && s.nUsOn >= 6 && !s.usOn[5]);
+    if (wadahOn && s.nDist >= 6 && s.dist[5] < 0 && !(s.haveUe && s.nUe >= 6 && s.ue[5])) {
       appendMsg(msg, n, "sensor ultrasonik Wadah tidak membaca apa pun (kabel lepas?)"); bad++;
     }
 
