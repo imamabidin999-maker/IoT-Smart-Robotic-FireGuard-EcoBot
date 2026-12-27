@@ -50,8 +50,8 @@
 #define PIN_IN4         10
 // 1 = kabel motor kebalik sisi: motor KANAN di channel A (OUT1/OUT2), motor KIRI di channel B (OUT3/OUT4).
 // Tanda: ketik DRV 60 0, robot malah berputar ke kiri.
-#define SWAP_SIDES      0
-#define INVERT_LEFT     0      // ganti 1 kalau roda kiri berputar terbalik
+#define SWAP_SIDES      1
+#define INVERT_LEFT     1      // ganti 1 kalau roda kiri berputar terbalik
 #define INVERT_RIGHT    0      // ganti 1 kalau roda kanan berputar terbalik
 
 // ---- motor sapu (sikat berputar) ----
