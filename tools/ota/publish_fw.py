@@ -129,7 +129,7 @@ def guess_product(group_dir):
 
 
 def publish(a, out=print):
-    if not re.fullmatch(r"kel\d{2}", a.group):
+    if not re.fullmatch(r"kel\d{2}[A-Za-z]?", a.group):
         raise PublishError("ID kelompok harus berformat kelNN, contoh kel04")
     group_dir = Path(a.root) / a.group
 
